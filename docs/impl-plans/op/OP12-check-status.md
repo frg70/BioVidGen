@@ -24,6 +24,25 @@ Phase P0 (single article, OpenAlex + Crossref) → P1 (lists, batching, budget) 
 | H4 Preprint rule with patterned prefixes beats plain prefix list (CSHL journals share 10.1101) | patterned precision ≤ prefix-only | 100 bioRxiv/medRxiv + 50 Genome Research/Genes & Dev DOIs | fixtures | patterned precision ≥98% | refine patterns |
 | H5 Problem: ≥1% of DOIs on typical health-science result pages carry a flag | <0.1% | 50 PubMed searches from course topics `[specify]` | count | ≥1% | badges still shown; reconsider list feature priority (VW2) |
 
+**Spike S3 results, 2026-11-07** (`backend/scripts/spike_op12.py`; the Retraction Watch CSV states no licence, so it and the raw answers stay outside the repo). Samples: 300 retractions and 100 expressions of concern from Retraction Watch (health sciences, original paper 2010–2026, `--seed 7`), 300 MEDLINE DOIs not in Retraction Watch, 34 bioRxiv preprints and 50 Genome Research / Genes & Development articles from Crossref. Panel path: one OpenAlex single lookup and one Crossref `/works/{doi}`, in parallel.
+
+| Measure | Result | Threshold | Verdict |
+|---|---|---|---|
+| H1 OpenAlex `is_retracted` recall | 298/299 = 99.7% (Wilson low 98.1%) | ≥90% | pass |
+| Crossref `updated-by` recall | 291/299 = 97.3% | — | 8 misses: 7 are DOIs Crossref does not have (404), OpenAlex flags 6 of them |
+| H2 recall, OpenAlex or Crossref | 298/299 = 99.7% (Wilson low 98.1%) | ≥95% | pass |
+| H2 precision | 0 of 300 clean DOIs flagged: 298/298 | ≥98% | pass |
+| EoC separation | Crossref labels 100/100 as EoC; 3 also carry a retraction notice (EoC later upgraded, OP12-UNIT-09) | ≥95% | pass |
+| H3 a query for "updates to DOI X" | `/works/{doi}` `updated-by` gives type, date and `source` (`publisher` or `retraction-watch`) on 291/299 | ≥19/20 | pass. `filter=updates:` agrees on only 13/20: it misses notices that exist only in Retraction Watch. Not used |
+| H4 DOI pattern | 34/34 bioRxiv, 0/50 CSHL journal articles | precision ≥98% | pass (100%) |
+| H4 Crossref `posted-content` | 34/34, 0/50 | — | 100% |
+| OpenAlex `type == "preprint"` | 22/34 bioRxiv, **50/50 CSHL journal articles** | — | **unusable**: dropped from the rule (D38) |
+| `publishedVersionDoi` from Crossref `relation.is-preprint-of` | 0/34 | — | no data. OpenAlex answered 12/34 preprint DOIs with the published article instead (OP3 `matchedDoi`, D37) |
+| Panel check p95, both hosts | 0.54 s | ≤1.5 s | pass |
+| Crossref update types seen | retraction 294, expression_of_concern 108, erratum 30, correction 23, new_version 4, withdrawal 3, removal 3, err 2, addendum 1 | — | the notice map in D38 |
+
+Sample sizes are below the plan's for preprints (34 of 100: Crossref's `sample` returned fewer). H5 needs the course search list `[specify]` and belongs to the P1 list path.
+
 ## 3. Security tests
 - Identity: side panel (calls) + content script (renders badges via `detect.renderBadges`). Grants: C/R StatusCheck; outbound only to OpenAlex/Crossref.
 - Tests: (1) outbound payload = DOIs + key/mailto only. (2) Badge rendering uses DOM APIs with `textContent`, no `innerHTML`; badge root is a shadow DOM with closed mode so page CSS/JS cannot restyle it into "clean" — test that page script cannot read badge text via `querySelector` (closed shadow). (3) Wording invariant: no string resource or code path produces "no retractado"/"not retracted" (grep test over `_locales` + snapshot of every StatusCheck rendering). (4) Budget counter cannot be reset by page context (stored in `chrome.storage.local`). (5) Malformed upstream JSON → `UPSTREAM_INVALID`, previous StatusCheck kept, badge shows "?".

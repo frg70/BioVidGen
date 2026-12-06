@@ -1,0 +1,85 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1016/j.jaad.2018.11.005",
+  "type": "journal-article",
+  "title": [
+   "WITHDRAWN: JAAD Game Changers: Multivariate analysis of potential risk factors for lymph node metastasis in patients with cutaneous squamous cell carcinoma of the head and neck"
+  ],
+  "updated-by": [
+   {
+    "DOI": "10.1016/j.jaad.2019.05.043",
+    "type": "retraction",
+    "label": "Retraction",
+    "source": "retraction-watch",
+    "updated": {
+     "date-parts": [
+      [
+       2019,
+       8,
+       14
+      ]
+     ],
+     "date-time": "2019-08-14T00:00:00Z",
+     "timestamp": 1565740800000
+    },
+    "record-id": "41579"
+   },
+   {
+    "DOI": "10.1016/j.jaad.2018.11.005",
+    "type": "withdrawal",
+    "label": "Withdrawal",
+    "source": "publisher",
+    "updated": {
+     "date-parts": [
+      [
+       2019,
+       5,
+       1
+      ]
+     ],
+     "date-time": "2019-05-01T00:00:00Z",
+     "timestamp": 1556668800000
+    }
+   },
+   {
+    "DOI": "10.1016/j.jaad.2019.05.043",
+    "type": "erratum",
+    "label": "Erratum",
+    "source": "publisher",
+    "updated": {
+     "date-parts": [
+      [
+       2019,
+       9,
+       1
+      ]
+     ],
+     "date-time": "2019-09-01T00:00:00Z",
+     "timestamp": 1567296000000
+    }
+   }
+  ],
+  "update-to": [
+   {
+    "DOI": "10.1016/j.jaad.2018.11.005",
+    "type": "withdrawal",
+    "label": "Withdrawal",
+    "source": "publisher",
+    "updated": {
+     "date-parts": [
+      [
+       2019,
+       5,
+       1
+      ]
+     ],
+     "date-time": "2019-05-01T00:00:00Z",
+     "timestamp": 1556668800000
+    }
+   }
+  ],
+  "relation": {}
+ }
+}

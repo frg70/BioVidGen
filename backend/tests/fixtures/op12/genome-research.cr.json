@@ -1,0 +1,12 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1101/gr.089714.108",
+  "type": "journal-article",
+  "title": [
+   "Single-pass classification of all noncoding sequences in a bacterial genome using phylogenetic profiles"
+  ],
+  "relation": {}
+ }
+}

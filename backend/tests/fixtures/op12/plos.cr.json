@@ -1,0 +1,35 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1371/journal.pone.0185809",
+  "type": "journal-article",
+  "title": [
+   "More than 75 percent decline over 27 years in total flying insect biomass in protected areas"
+  ],
+  "relation": {
+   "has-review": [
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.732005636.793540388",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.732005636.793538384",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.732005636.793540585",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.732005636.793540949",
+     "asserted-by": "object"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1016/j.crohns.2014.01.010",
+  "type": "journal-article",
+  "title": [
+   "Adalimumab versus infliximab for the treatment of moderate to severe ulcerative colitis in adult patients naïve to anti-TNF therapy: An indirect treatment comparison meta-analysis"
+  ],
+  "updated-by": [
+   {
+    "DOI": "10.1093/ecco-jcc/jjab227",
+    "type": "expression_of_concern",
+    "label": "Expression of concern",
+    "source": "retraction-watch",
+    "updated": {
+     "date-parts": [
+      [
+       2022,
+       1,
+       24
+      ]
+     ],
+     "date-time": "2022-01-24T00:00:00Z",
+     "timestamp": 1642982400000
+    },
+    "record-id": "35137"
+   }
+  ],
+  "relation": {}
+ }
+}

@@ -413,8 +413,8 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | OP12-HYP-05 | HYP | flag prevalence on course searches | ≥1% of listed DOIs flagged | SPIKE |
 | OP12-UNIT-01…08 | UNIT | decision table rows | none / OA only / CR only / EoC only / correction only / retraction→reinstatement / OA true + CR reinstatement / retraction+EoC → expected nature (see OP12 plan §4) | PR |
 | OP12-UNIT-09 | UNIT | EoC later upgraded to retraction | retraction | PR |
-| OP12-UNIT-10 | UNIT | "retraction and replacement" | [decide] shown as retraction with "reemplazado" note | PR |
-| OP12-UNIT-11 | UNIT | withdrawn preprint (bioRxiv withdrawal) | [decide] treated as retraction-like "retirado" | PR |
+| OP12-UNIT-10 | UNIT | "retraction and replacement" | shown as retraction; a Crossref `new_version` notice adds "existe una versión nueva: {DOI}" (D38, owner 2026-12-05) | PR |
+| OP12-UNIT-11 | UNIT | withdrawn preprint or article (Crossref `withdrawal`, `removal`) | own nature `withdrawal`, "retirado", just below retraction (D38, owner 2026-12-05) | PR |
 | OP12-UNIT-12 | UNIT | user is on the retraction notice page | chip "Esta es una nota de retractación" + link to original | PR |
 | OP12-UNIT-13 | UNIT | preprint with published version | `publishedVersionDoi` shown | PR |
 | OP12-UNIT-14 | UNIT | preprint patterns | 10.1101 date & numeric styles, arXiv, Research Square, SSRN, Preprints.org, SciELO Preprints → true; `10.1101/gr.*` → false | PR |
@@ -436,6 +436,7 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | OP12-RES-02 | RES | Crossref down | OpenAlex-only, `completeness:openalex_only` | PR |
 | OP12-RES-03 | RES | both down | "no se pudo comprobar", never a clean-looking chip | PR |
 | OP12-RES-04 | RES | partial batch failure | failed DOIs badge "?", others fine | PR |
+| OP12-RES-05 | RES | a source fails after an earlier check found more | the earlier check is shown, flagged stale; never a lower severity because a source failed (D38) | PR |
 | OP12-PERF-01 | PERF | 25 results warm | badge p95 ≤2 s | PR |
 | OP12-PERF-02 | PERF | 25 cold | ≤3 s | NIGHT |
 | OP12-PERF-03 | PERF | 200 results | ≤3 OpenAlex calls, ≤4 s | NIGHT |
@@ -451,7 +452,7 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | OP12-UNIT-22 | UNIT | ordering: late refinement | Crossref result older than a newer panel check is ignored (`checkedAt` compare) | PR |
 | OP12-UNIT-23 | UNIT | TTL boundary | 23 h 59 m → cached; 24 h 00 m → refetch | PR |
 | OP12-UNIT-24 | UNIT | retry & rate | OpenAlex 429 honours Retry-After; Crossref limiter ≤5 rps (fake timers) | PR |
-| OP12-UNIT-25 | UNIT | status changes over time | paper summarised as `none_found`, later retracted → chip updates on next open; [decide] show "cambió desde {fecha}" | PR |
+| OP12-UNIT-25 | UNIT | status changes over time | paper summarised as `none_found`, later retracted → chip updates on next open and shows "cambió desde tu consulta del {fecha}" when severity rose (D38, owner 2026-12-05) | PR |
 | OP12-UNIT-26 | UNIT | unknown notice type | unrecognised Crossref update type → "aviso no clasificado", never silently `none_found` | PR |
 | OP12-PROP-03 | PROP | idempotency | same DOIs, same UTC day, list mode → 0 new network calls | PR |
 | OP12-PROP-04 | PROP | no lost/extra DOIs | output keys = deduplicated normalised input set | PR |
@@ -796,7 +797,7 @@ Statistical hygiene for all KPI tests: pre-register thresholds and analysis in `
 | D-T1 | Collapsed/accordion content: include (risk: hidden-text injection) or exclude (risk: missing real sections)? | OP4-UNIT-08, OP4-SEC-01 | include `<details>` and `aria-expanded` regions, exclude CSS-hidden; mark sections from collapsed regions |
 | D-T2 | **Resolved 2026-11-05:** content scripts do run in Chrome's PDF viewer (Chrome 156); DOI comes from the URL. Was: PDFs opened in Chrome's built-in viewer | OP1-UNIT-17, OP4 P2 | URL-based DOI + "abrir como texto" via pdf.js with runtime permission |
 | D-T3 | PubMed lists give PMIDs, not DOIs | OP12-UNIT-15 | OpenAlex `pmid` filter [verify in S3] |
-| D-T4 | "Retraction and replacement", withdrawn preprints | OP12-UNIT-10/11 | show as retraction-class chip with specific text |
+| D-T4 | "Retraction and replacement", withdrawn preprints | OP12-UNIT-10/11 | **resolved 2026-12-05 (D38)**: withdrawal is its own nature; replacement = retraction + new-version note |
 | D-T5 | Wrong-language model output | OP5-UNIT-07 | one retry, then no_verificado |
 | D-T6 | Symbol mapping (µ vs μ, superscripts) in normaliser | OP5V-UNIT-02 | **Resolved 2026-11-05 (owner): NFKC as is.** NFKC already folds µ→μ and superscripts; no extra mappings |
 | D-T7 | Incognito, file://, Google Scholar, Portuguese headings, ChromeOS | SYS-SEC-27, OP1-UNIT-14/18, OP4-UNIT-02, SYS-COMP-27 | not in v1; documented |
