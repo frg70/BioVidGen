@@ -604,6 +604,23 @@ def test_op3_res_03_transport_rules() -> None:
         server.shutdown()
 
 
+def test_op3_perf_02_one_tls_context(monkeypatch: pytest.MonkeyPatch) -> None:
+    """OP3-PERF-02 OP12-PERF-02 the OS certificate store is loaded once per process, not per call: on Windows each
+    load took ~0.6 s and doubled every cold OP3 and OP12 call (measured 2026-12-05)."""
+    import ssl
+
+    loads = []
+    real = ssl.SSLContext.load_default_certs
+    monkeypatch.setattr(ssl.SSLContext, "load_default_certs", lambda self, *a: loads.append(1) or real(self, *a))
+    server, base = serve(lambda h: (h.send_response(204), h.end_headers()))
+    try:
+        for _ in range(3):
+            assert isinstance(oh.fetch_once(f"{base}/x", allowed=frozenset({base})), oh.Answer)
+    finally:
+        server.shutdown()
+    assert len(loads) <= 1
+
+
 def test_op3_perf_01_warm_p95(tmp_path: Path) -> None:
     """OP3-PERF-01 warm resolve (cached) p95 ≤ 50 ms over 100 calls."""
     resolver, _ = make(tmp_path, FakeFetch(ok(PLOS)))

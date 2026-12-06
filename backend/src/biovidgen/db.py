@@ -39,6 +39,15 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX articles_fetched_at ON articles(fetched_at);
     """,
+    """
+    CREATE TABLE status_checks (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      doi TEXT NOT NULL,
+      checked_at TEXT NOT NULL,
+      body TEXT NOT NULL
+    );
+    CREATE INDEX status_checks_doi ON status_checks(doi, checked_at);
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

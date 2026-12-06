@@ -1,4 +1,4 @@
-"""Mutation testing (OP5V-MUT-01, OP3-MUT-01). `uv run python scripts/mutation_run.py [--unit op5v|op3]`
+"""Mutation testing (OP5V-MUT-01, OP3-MUT-01, OP12-MUT-01). `uv run python scripts/mutation_run.py --unit op5v|op3|op12`
 
 Standard library only. mutmut does not run on native Windows, which the team uses, and cosmic-ray pulls in an
 LGPL package that the licence gate refuses (delta D34). Every mutant runs on a temporary copy, so an interrupted
@@ -45,6 +45,8 @@ UNITS = {
     "op3": Unit(
         Path("src/biovidgen/scholarly"), ("openalex.py",), ("tests/test_op3.py",), "not res_02 and not perf_01", 80.0
     ),
+    # The decision table, notice map and preprint rule (catalog OP12-MUT-01; statusText is TypeScript, see runbook).
+    "op12": Unit(Path("src/biovidgen/scholarly"), ("status.py",), ("tests/test_op12.py",), "not unit_21", 90.0),
 }
 
 _COMPARE = {

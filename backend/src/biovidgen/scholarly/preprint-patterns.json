@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "comment": "OP12 preprint rule (plan section 4, D38). Lowercase DOIs. 10.1101 is shared with Cold Spring Harbor journals (Genome Research 10.1101/gr.*, Genes & Development 10.1101/gad.*), so it is matched by shape, never by prefix alone. Each pattern carries examples; OP12-CFG-01 runs them.",
+  "patterns": [
+    {
+      "name": "bioRxiv / medRxiv",
+      "pattern": "^10\\.1101/(\\d{4}\\.\\d{2}\\.\\d{2}\\.)?\\d{6,}(v\\d+)?$",
+      "positive": ["10.1101/2024.01.22.576596", "10.1101/2024.01.22.576596v2", "10.1101/123456"],
+      "negative": ["10.1101/gr.089714.108", "10.1101/gad.123.4", "10.1101/12345"]
+    },
+    {
+      "name": "openRxiv (bioRxiv and medRxiv since 2025)",
+      "pattern": "^10\\.64898/",
+      "positive": ["10.64898/2025.10.01.123456"],
+      "negative": ["10.6489/x", "10.164898/x"]
+    },
+    {
+      "name": "arXiv",
+      "pattern": "^10\\.48550/arxiv\\.",
+      "positive": ["10.48550/arxiv.2101.00001"],
+      "negative": ["10.48550/zenodo.1"]
+    },
+    {
+      "name": "Research Square",
+      "pattern": "^10\\.21203/rs\\.",
+      "positive": ["10.21203/rs.3.rs-123456/v1"],
+      "negative": ["10.21203/other.1"]
+    },
+    {
+      "name": "SSRN",
+      "pattern": "^10\\.2139/ssrn\\.",
+      "positive": ["10.2139/ssrn.3456789"],
+      "negative": ["10.2139/other.1"]
+    },
+    {
+      "name": "Preprints.org",
+      "pattern": "^10\\.20944/preprints",
+      "positive": ["10.20944/preprints202001.0001.v1"],
+      "negative": ["10.20944/other"]
+    },
+    {
+      "name": "SciELO Preprints",
+      "pattern": "^10\\.1590/scielopreprints\\.",
+      "positive": ["10.1590/scielopreprints.1234"],
+      "negative": ["10.1590/s0036-36342020000100001"]
+    }
+  ]
+}

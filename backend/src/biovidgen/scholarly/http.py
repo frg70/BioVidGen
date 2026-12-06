@@ -3,7 +3,9 @@
 Fixed origins, redirects that stay on them, a total deadline per attempt, a size cap, retries with full jitter.
 """
 
+import functools
 import random
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -14,7 +16,7 @@ from typing import Literal
 
 from .. import __version__
 
-ALLOWED = frozenset({"https://api.openalex.org"})
+ALLOWED = frozenset({"https://api.openalex.org", "https://api.crossref.org"})  # rule 1; OP3 and OP12
 USER_AGENT = f"BioVidGen/{__version__} (+https://github.com/frg70/BioVidGen)"
 TIMEOUT_S = 5.0  # whole attempt, not per read: the OP3 spike saw one call take 752 s with a 15 s socket timeout
 MAX_BYTES = 2_000_000  # a work with 1,011 authors is about 1 MB
@@ -48,6 +50,13 @@ class _StayOnOrigin(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+@functools.cache
+def _tls() -> ssl.SSLContext:
+    # ponytail: one context per process; loading the OS certificate store took ~0.6 s per call on Windows.
+    # Certificates added to the store later need a restart.
+    return ssl.create_default_context()
+
+
 def _retry_after(value: str | None) -> float | None:
     return float(value) if value is not None and value.strip().isdigit() else None  # HTTP dates fall back to backoff
 
@@ -62,7 +71,7 @@ def fetch_once(
     if _origin(url) not in allowed:
         raise ValueError("origin not on the allowlist")  # a programming error, never a runtime condition
     deadline = time.monotonic() + timeout_s
-    opener = urllib.request.build_opener(_StayOnOrigin(allowed))
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_tls()), _StayOnOrigin(allowed))
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})  # noqa: S310 allowlisted
     try:
         # ponytail: the socket timeout bounds each read; the deadline is checked between reads, so one attempt

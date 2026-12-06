@@ -5,10 +5,8 @@ stale-while-revalidate is not worth a background thread); if OpenAlex fails, the
 """
 
 import sqlite3
-import threading
 import time
 from collections.abc import Callable
-from concurrent.futures import Future
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -19,6 +17,7 @@ from ..db import connect
 from ..log import LogEntry, append
 from . import http
 from .contracts import Article, Resolved
+from .flight import SingleFlight
 from .openalex import parse_work, to_article, work_url
 
 ResolveCode = Literal["NOT_FOUND", "UPSTREAM_DOWN", "UPSTREAM_INVALID"]
@@ -69,8 +68,7 @@ class Resolver:
         self._db = db
         self._fetch = fetch
         self._now = now
-        self._lock = threading.Lock()
-        self._flights: dict[str, Future] = {}
+        self._flight: SingleFlight[tuple] = SingleFlight()  # concurrent requests for one DOI share one call
 
     def resolve(self, doi: str, run_id: str) -> Resolved | ResolveCode:
         start = time.monotonic()
@@ -79,7 +77,7 @@ class Resolver:
             result: Resolved | ResolveCode = Resolved(article=cached, stale=False, saved=True)
             attempts, status = 0, None
         else:
-            result, attempts, status = self._shared(doi, lambda: self._refresh(doi, cached))
+            result, attempts, status = self._flight.run(doi, lambda: self._refresh(doi, cached))
         failed = isinstance(result, str)
         append(
             self._db,
@@ -99,25 +97,6 @@ class Resolver:
             ),
         )
         return result
-
-    def _shared(self, doi: str, work: Callable[[], tuple]) -> tuple:
-        """Concurrent requests for one DOI share one OpenAlex call (OP3-INT-01)."""
-        with self._lock:
-            flight = self._flights.get(doi)
-            leader = flight is None
-            if flight is None:
-                flight = self._flights[doi] = Future()
-        if not leader:
-            return flight.result()
-        try:
-            flight.set_result(work())
-        except BaseException as e:
-            flight.set_exception(e)
-            raise
-        finally:
-            with self._lock:
-                del self._flights[doi]
-        return flight.result()
 
     def _refresh(self, doi: str, cached: Article | None) -> tuple[Resolved | ResolveCode, int, int | None]:
         got, attempts = self._fetch(work_url(doi))

@@ -68,3 +68,64 @@ class Resolved(_Strict):
     article: Article
     stale: bool
     saved: bool
+
+
+# ---- OP12 StatusCheck v1 (plan §5 with delta D38). The extension mirrors it in src/contracts/status-check.ts. ----
+
+STATUS_SCHEMA_VERSION = 1
+
+# No "not_retracted" member, by design (rule 6): "none_found" means only that the sources named found nothing.
+Nature = Literal[
+    "none_found", "retraction", "withdrawal", "expression_of_concern", "unclassified", "reinstatement", "correction"
+]
+NoticeNature = Literal[
+    "retraction", "withdrawal", "expression_of_concern", "unclassified", "reinstatement", "correction"
+]
+Doi = Annotated[str, Field(min_length=1, max_length=256)]
+Day = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+
+
+class Notice(_Strict):
+    nature: NoticeNature
+    crossrefType: Annotated[str, Field(min_length=1, max_length=60)] | None  # as Crossref wrote it; null from OpenAlex
+    date: Day | None
+    source: Literal["publisher", "retraction-watch", "crossref", "openalex"]  # "crossref": any other Crossref source
+    noticeDoi: Doi | None
+
+
+class NoticeOf(_Strict):
+    """This work is itself a notice (Crossref `update-to`): of what, and what kind (OP12-UNIT-12)."""
+
+    doi: Doi
+    nature: NoticeNature
+
+
+class SourceState(_Strict):
+    """ok: the source answered about this very DOI. A failure, a 404 or an answer about another record is not ok."""
+
+    name: Literal["openalex", "crossref"]
+    ok: bool
+
+
+class StatusCheck(_Strict):
+    doi: Doi
+    checkedAt: str
+    retractionNature: Nature
+    notices: Annotated[list[Notice], Field(max_length=50)]
+    isPreprint: bool
+    publishedVersionDoi: Doi | None
+    newVersionDoi: Doi | None  # a Crossref new_version notice: "retraction and replacement" (OP12-UNIT-10)
+    noticeOf: NoticeOf | None
+    sources: Annotated[list[SourceState], Field(min_length=2, max_length=2)]  # both, always; `ok` says which answered
+    completeness: Literal["both_sources", "openalex_only", "crossref_only"]
+    schemaVersion: Literal[1]
+
+
+class StatusResult(_Strict):
+    """What the endpoint answers. `stale`: this check could not be repeated (or lost a source and would have shown
+    less), so it is the last good one. `changedSince`: the previous check's time, when severity has risen since."""
+
+    check: StatusCheck
+    stale: bool
+    saved: bool
+    changedSince: str | None

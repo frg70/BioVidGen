@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import PLOS from '../../fixtures/backend/resolved-plos.json';
 import SPM from '../../fixtures/backend/resolved-spm.json';
+import CHECKS from '../../fixtures/backend/status-checks.json';
 import { ResolvedSchema } from '../contracts/article';
 import { createHttp } from '../core/http';
 import { createLimiterRegistry, sleep } from '../core/limiter';
@@ -14,13 +15,14 @@ const OTHER = 'b'.repeat(64);
 const HEALTH = 'http://127.0.0.1:8765/health';
 const STATUS = 'http://127.0.0.1:8765/api/v1/status';
 const ARTICLE = 'http://127.0.0.1:8765/api/v1/article?doi=';
+const CHECK = 'http://127.0.0.1:8765/api/v1/status-check?doi=';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 type Call = { url: string; init: RequestInit };
 
 /** Answers like the real backend: refuses a CORS fetch when `origin` is off, and checks the token. */
 function setup(
-  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response } = {},
+  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response } = {},
 ) {
   const calls: Call[] = [];
   const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -34,6 +36,7 @@ function setup(
     const token = new Headers(init.headers).get('X-BVG-Token');
     if (token !== (opts.validToken ?? TOKEN)) return json({ error: 'UNAUTHORIZED' }, 401);
     if (url.startsWith(ARTICLE)) return opts.articleBody?.() ?? json(PLOS);
+    if (url.startsWith(CHECK)) return opts.checkBody?.() ?? json(CHECKS.retraction);
     return json({ paired: true });
   }) as typeof globalThis.fetch;
   const http = createHttp({
@@ -181,6 +184,38 @@ describe('backend client: article (OP3)', () => {
     const { client, calls } = setup({ stored: 'nope' });
     expect(code(await client.article('10.1/x', newRunId()))).toBe('UNPAIRED');
     expect(calls).toEqual([]);
+  });
+});
+
+describe('backend client: status check (OP12)', () => {
+  it('OP12-SEC-01 statusCheck() sends the backend one DOI, with the token and run id, and nothing else', async () => {
+    const { client, calls } = setup({ stored: TOKEN });
+    const run = newRunId();
+    const doi = '10.1016/s0140-6736(97)11096-0';
+    const result = await client.statusCheck(doi, run);
+    expect(result.ok && result.value.check.retractionNature).toBe('retraction');
+    expect(calls).toHaveLength(1);
+    const url = new URL(calls[0]?.url ?? '');
+    expect([url.host, url.pathname, [...url.searchParams.keys()], url.searchParams.get('doi')]).toEqual(['127.0.0.1:8765', '/api/v1/status-check', ['doi'], doi]);
+    expect(calls[0]?.init.body).toBeUndefined();
+    const headers = new Headers(calls[0]?.init.headers);
+    expect([headers.get('X-BVG-Token'), headers.get('X-BVG-Run-Id')]).toEqual([TOKEN, run]);
+  });
+
+  it('OP12-RES-03 OP12-SEC-04 failures map to codes the panel shows as "no se pudo comprobar", never as a result', async () => {
+    const cases: Array<[() => Response, string]> = [
+      [() => json({ error: 'UPSTREAM_DOWN' }, 503), 'UPSTREAM_DOWN'],
+      [() => json({ ...CHECKS.retraction, check: { ...CHECKS.retraction.check, retractionNature: 'not_retracted' } }), 'UPSTREAM_INVALID'],
+      [() => new Response('{'), 'UPSTREAM_INVALID'],
+      [() => json({ error: 'NOT_FOUND' }, 404), 'UPSTREAM_INVALID'],
+      [() => json({ error: 'BAD_DOI' }, 400), 'UPSTREAM_INVALID'],
+    ];
+    for (const [checkBody, expected] of cases) {
+      const { client } = setup({ stored: TOKEN, checkBody });
+      expect(code(await client.statusCheck('10.1/x', newRunId())), expected).toBe(expected);
+    }
+    expect(code(await setup({ stored: TOKEN, off: true }).client.statusCheck('10.1/x', newRunId()))).toBe('BACKEND_OFF');
+    expect(code(await setup({ stored: 'nope' }).client.statusCheck('10.1/x', newRunId()))).toBe('UNPAIRED');
   });
 });
 

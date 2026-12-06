@@ -58,7 +58,7 @@ extension/              WXT + TypeScript + Preact, Chrome MV3
 backend/                BE0   Python 3.12 + uv + FastAPI + SQLite, 127.0.0.1 only (ADR-0010)
   src/biovidgen/        config, security (token, Origin/Host, CORS, body limit), db, log, app
   src/biovidgen/summary/  OP5V: contracts, normaliser, evidence, validate (ADR-0010 step 2)
-  src/biovidgen/scholarly/  OP3: http (stdlib, allowlist), openalex, resolve (cache, sole writer of articles)
+  src/biovidgen/scholarly/  OP3: http (stdlib, allowlist), openalex, resolve (cache, sole writer of articles); OP12: status (decide), check (sole writer of status_checks)
   scripts/              licence_gate.py (rule 8), mutation_run.py (OP5V-MUT-01)
   tests/                pytest; each test's docstring starts with its catalog ID (BE0-*)
 eval/                   SVC7  Python 3.12 + uv: gold set, kappa, eval runner (dev-time only)

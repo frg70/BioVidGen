@@ -1,11 +1,13 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { ArticleCode } from '../../src/backend/client';
+import type { ArticleCode, StatusCode } from '../../src/backend/client';
 import type { Article, Resolved } from '../../src/contracts/article';
+import type { StatusResult } from '../../src/contracts/status-check';
 import type { PageContext } from '../../src/contracts/page-context';
 import { t, type MessageKey } from '../../src/core/i18n';
 import type { Result } from '../../src/core/result';
 import type { PanelState } from '../../src/detect/panel-tracker';
+import { statusView, type StatusLine } from '../../src/scholarly/status-text';
 
 /** VW1 header. Page strings render as text, never as HTML (rule 3). */
 function Field({ label, value }: { label: string; value: string }) {
@@ -20,10 +22,14 @@ function Field({ label, value }: { label: string; value: string }) {
 /** Looks a DOI up through the backend (OP3). Null while the backend is not paired: then nothing is asked. */
 export type Lookup = (doi: string) => Promise<Result<Resolved, ArticleCode>>;
 
+/** Checks a DOI's retraction and notice status through the backend (OP12), on every display. */
+export type Check = (doi: string) => Promise<Result<StatusResult, StatusCode>>;
+
 interface Actions {
   onEnterDoi: (raw: string) => boolean;
   onClearDoi: () => void;
   lookup?: Lookup | null;
+  check?: Check | null;
 }
 
 const AUTHORS_SHOWN = 10;
@@ -81,6 +87,74 @@ function ArticleMeta({ doi, lookup, showTitle }: { doi: string; lookup: Lookup; 
   return <div aria-live="polite">{body}</div>;
 }
 
+/** A DOI as a link to doi.org. The DOI is text from the backend: only the path is built from it, never the scheme. */
+function DoiLink({ doi }: { doi: string }) {
+  return (
+    <a href={`https://doi.org/${encodeURI(doi).replace(/[?#]/g, encodeURIComponent)}`} target="_blank" rel="noreferrer">
+      {doi}
+    </a>
+  );
+}
+
+function Line({ line }: { line: StatusLine }) {
+  return (
+    <>
+      {line.text}
+      {line.doi ? (
+        <>
+          {' '}
+          <DoiLink doi={line.doi} />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** OP12 status: retraction, notices and preprint, checked every time it is shown. Text and an icon, never colour alone. */
+function StatusChip({ doi, check }: { doi: string; check: Check }) {
+  const [result, setResult] = useState<Result<StatusResult, StatusCode> | null>(null);
+  useEffect(() => {
+    let current = true; // a slow answer for a DOI the student has left is dropped
+    setResult(null);
+    void check(doi).then((r) => {
+      if (current) setResult(r);
+    });
+    return () => {
+      current = false;
+    };
+  }, [doi, check]);
+
+  let body;
+  if (result === null) body = <p>{t('statusChecking')}</p>;
+  else if (!result.ok) body = <p>{t('statusUnavailable')}</p>;
+  else {
+    const view = statusView(result.value, t);
+    body = (
+      <>
+        <p data-severity={view.severity}>
+          <span aria-hidden="true">{view.severity === 'alert' ? '⚠ ' : 'ℹ '}</span>
+          <strong>
+            <Line line={view.headline} />
+          </strong>
+        </p>
+        <ul>
+          {view.details.map((line, i) => (
+            <li key={i}>
+              <Line line={line} />
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
+  return (
+    <section aria-labelledby="status-heading">
+      <h3 id="status-heading">{t('statusHeading')}</h3>
+      <div aria-live="polite">{body}</div>
+    </section>
+  );
+}
+
 /** For journals the extension cannot read (ADR-0011) and pages that give no usable DOI. */
 function ManualDoi({ onEnterDoi, focusOnMount }: { onEnterDoi: Actions['onEnterDoi']; focusOnMount: boolean }) {
   const [value, setValue] = useState('');
@@ -124,7 +198,7 @@ function ManualDoi({ onEnterDoi, focusOnMount }: { onEnterDoi: Actions['onEnterD
   );
 }
 
-function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, focusForm }: { page: PageContext; focusForm: boolean } & Actions) {
+function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, focusForm }: { page: PageContext; focusForm: boolean } & Actions) {
   // A DOI found only in page text is not certain: the student confirms it, the tool does not guess (OP1 plan §9).
   const options = page.doiSource === 'regex' && page.doi ? [page.doi] : page.candidates;
   const [picked, setPicked] = useState<string | null>(null);
@@ -149,6 +223,7 @@ function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, focusForm }: { page
         {page.pmid ? <Field label={t('panelPmid')} value={page.pmid} /> : null}
         {page.pmcid ? <Field label={t('panelPmcid')} value={page.pmcid} /> : null}
       </dl>
+      {doi && check ? <StatusChip doi={doi} check={check} /> : null}
       {doi && lookup ? <ArticleMeta doi={doi} lookup={lookup} showTitle={!page.title} /> : null}
       {manual ? (
         <p>
@@ -185,14 +260,14 @@ function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, focusForm }: { page
 }
 
 /** Everything in here is local to one page: PaperView remounts it when the student navigates. */
-function PageBody({ state, onEnterDoi, onClearDoi, lookup }: { state: PanelState } & Actions) {
+function PageBody({ state, onEnterDoi, onClearDoi, lookup, check }: { state: PanelState } & Actions) {
   const { page } = state;
   const [cleared, setCleared] = useState(false);
   const clear = () => {
     setCleared(true); // focus goes back to the field
     onClearDoi();
   };
-  if (page?.kind === 'article') return <ArticlePage key={page.url} page={page} onEnterDoi={onEnterDoi} onClearDoi={clear} lookup={lookup ?? null} focusForm={cleared} />;
+  if (page?.kind === 'article') return <ArticlePage key={page.url} page={page} onEnterDoi={onEnterDoi} onClearDoi={clear} lookup={lookup ?? null} check={check ?? null} focusForm={cleared} />;
   if (page?.kind === 'result_list') return <p>{t('panelList', String(page.resultIds.length))}</p>;
   return (
     <>
@@ -202,11 +277,11 @@ function PageBody({ state, onEnterDoi, onClearDoi, lookup }: { state: PanelState
   );
 }
 
-export function PaperView({ state, onEnterDoi, onClearDoi, lookup, children }: { state: PanelState; children?: ComponentChildren } & Actions) {
+export function PaperView({ state, onEnterDoi, onClearDoi, lookup, check, children }: { state: PanelState; children?: ComponentChildren } & Actions) {
   return (
     <main>
       <h1>{t('panelTitle')}</h1>
-      <PageBody key={state.navigation} state={state} onEnterDoi={onEnterDoi} onClearDoi={onClearDoi} lookup={lookup ?? null} />
+      <PageBody key={state.navigation} state={state} onEnterDoi={onEnterDoi} onClearDoi={onClearDoi} lookup={lookup ?? null} check={check ?? null} />
       {children}
     </main>
   );

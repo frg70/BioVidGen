@@ -10,7 +10,7 @@ import { GetPageContext, PaperDetected } from '../../src/detect/messages';
 import { createPanelTracker, type PanelState, type TabsLike } from '../../src/detect/panel-tracker';
 import { newRunId } from '../../src/core/runid';
 import { BackendStatus, type BackendView } from './backend';
-import { PaperView, type Lookup } from './paper';
+import { PaperView, type Check, type Lookup } from './paper';
 
 // Composition root. IndexedDB failure falls back to memory-only logging (SVC0 plan §7);
 // the banner for that state belongs to VW1.
@@ -27,10 +27,11 @@ let studentActed = false;
 let actions: { onEnterDoi: (raw: string) => boolean; onClearDoi: () => void } = { onEnterDoi: () => false, onClearDoi: () => undefined };
 let backendActions: { onRetry: () => void; onPair: (token: string) => void } = { onRetry: () => undefined, onPair: () => undefined };
 let lookupArticle: Lookup | null = null; // one function for the panel's life, so the header asks once per DOI
+let checkStatus: Check | null = null;
 function draw() {
   if (!root) return;
   render(
-    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null}>
+    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null}>
       <BackendStatus view={backendView} extensionId={browser.runtime.id} moveFocus={studentActed} {...backendActions} />
     </PaperView>,
     root,
@@ -52,6 +53,10 @@ async function boot() {
   lookupArticle = (doi) => {
     const runId = newRunId();
     return log.op(runId, 'OP3.lookup', () => backend.article(doi, runId));
+  };
+  checkStatus = (doi) => {
+    const runId = newRunId();
+    return log.op(runId, 'OP12.check', () => backend.statusCheck(doi, runId));
   };
   backendActions = {
     onRetry: () => {

@@ -1,0 +1,428 @@
+{
+ "none_found": {
+  "check": {
+   "doi": "10.1371/journal.pone.0185809",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "none_found",
+   "notices": [],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "retraction": {
+  "check": {
+   "doi": "10.1016/s0140-6736(97)11096-0",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "retraction",
+   "notices": [
+    {
+     "nature": "retraction",
+     "crossrefType": "retraction",
+     "date": "2010-02-06",
+     "source": "retraction-watch",
+     "noticeDoi": "10.1016/s0140-6736(10)60175-4"
+    },
+    {
+     "nature": "correction",
+     "crossrefType": "correction",
+     "date": "2004-03-06",
+     "source": "retraction-watch",
+     "noticeDoi": "10.1016/s0140-6736(04)15715-2"
+    }
+   ],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "withdrawal": {
+  "check": {
+   "doi": "10.1234/paper",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "withdrawal",
+   "notices": [
+    {
+     "nature": "withdrawal",
+     "crossrefType": "withdrawal",
+     "date": "2019-05-01",
+     "source": "publisher",
+     "noticeDoi": "10.1234/paper"
+    }
+   ],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "expression_of_concern": {
+  "check": {
+   "doi": "10.1016/j.crohns.2014.01.010",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "expression_of_concern",
+   "notices": [
+    {
+     "nature": "expression_of_concern",
+     "crossrefType": "expression_of_concern",
+     "date": "2022-01-24",
+     "source": "retraction-watch",
+     "noticeDoi": "10.1093/ecco-jcc/jjab227"
+    }
+   ],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "unclassified": {
+  "check": {
+   "doi": "10.1234/paper",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "unclassified",
+   "notices": [
+    {
+     "nature": "unclassified",
+     "crossrefType": "err",
+     "date": "2020-01-01",
+     "source": "publisher",
+     "noticeDoi": "10.9999/notice"
+    }
+   ],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "reinstatement": {
+  "check": {
+   "doi": "10.1234/paper",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "reinstatement",
+   "notices": [
+    {
+     "nature": "retraction",
+     "crossrefType": null,
+     "date": null,
+     "source": "openalex",
+     "noticeDoi": null
+    },
+    {
+     "nature": "retraction",
+     "crossrefType": "retraction",
+     "date": "2010-01-01",
+     "source": "retraction-watch",
+     "noticeDoi": "10.9999/notice"
+    },
+    {
+     "nature": "reinstatement",
+     "crossrefType": "reinstatement",
+     "date": "2012-06-01",
+     "source": "publisher",
+     "noticeDoi": "10.9999/notice"
+    }
+   ],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "correction": {
+  "check": {
+   "doi": "10.1234/paper",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "correction",
+   "notices": [
+    {
+     "nature": "correction",
+     "crossrefType": "correction",
+     "date": "2019-01-01",
+     "source": "publisher",
+     "noticeDoi": "10.9999/notice"
+    }
+   ],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "notice": {
+  "check": {
+   "doi": "10.1016/s0140-6736(10)60175-4",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "none_found",
+   "notices": [],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": {
+    "doi": "10.1016/s0140-6736(97)11096-0",
+    "nature": "retraction"
+   },
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "preprint": {
+  "check": {
+   "doi": "10.1101/2024.01.22.576596",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "none_found",
+   "notices": [],
+   "isPreprint": true,
+   "publishedVersionDoi": "10.1007/s12035-026-06127-w",
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": false
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "crossref_only",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "replaced": {
+  "check": {
+   "doi": "10.1234/paper",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "retraction",
+   "notices": [
+    {
+     "nature": "retraction",
+     "crossrefType": null,
+     "date": null,
+     "source": "openalex",
+     "noticeDoi": null
+    },
+    {
+     "nature": "retraction",
+     "crossrefType": "retraction",
+     "date": "2020-01-01",
+     "source": "publisher",
+     "noticeDoi": "10.9999/notice"
+    }
+   ],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": "10.9/new",
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": null
+ },
+ "changed": {
+  "check": {
+   "doi": "10.1016/s0140-6736(97)11096-0",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "retraction",
+   "notices": [
+    {
+     "nature": "retraction",
+     "crossrefType": "retraction",
+     "date": "2010-02-06",
+     "source": "retraction-watch",
+     "noticeDoi": "10.1016/s0140-6736(10)60175-4"
+    },
+    {
+     "nature": "correction",
+     "crossrefType": "correction",
+     "date": "2004-03-06",
+     "source": "retraction-watch",
+     "noticeDoi": "10.1016/s0140-6736(04)15715-2"
+    }
+   ],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": false,
+  "saved": true,
+  "changedSince": "2026-11-01T09:00:00.000Z"
+ },
+ "stale": {
+  "check": {
+   "doi": "10.1371/journal.pone.0185809",
+   "checkedAt": "2026-12-05T10:00:00.000Z",
+   "retractionNature": "none_found",
+   "notices": [],
+   "isPreprint": false,
+   "publishedVersionDoi": null,
+   "newVersionDoi": null,
+   "noticeOf": null,
+   "sources": [
+    {
+     "name": "openalex",
+     "ok": true
+    },
+    {
+     "name": "crossref",
+     "ok": true
+    }
+   ],
+   "completeness": "both_sources",
+   "schemaVersion": 1
+  },
+  "stale": true,
+  "saved": true,
+  "changedSince": null
+ }
+}

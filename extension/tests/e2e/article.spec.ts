@@ -62,7 +62,12 @@ test('OP3-E2E-01 OP3-SEC-01 a detected paper gets its OpenAlex header; the backe
   await expect(panel.getByText('Datos de OpenAlex.')).toBeVisible();
 
   const toBackend = egress.filter((r) => new URL(r.url).host === BACKEND_HOST).map((r) => `${r.method} ${new URL(r.url).pathname}${new URL(r.url).search}`);
-  expect([...new Set(toBackend)].sort()).toEqual([`GET /api/v1/article?doi=${encodeURIComponent(doi)}`, 'GET /api/v1/status', 'GET /health']);
+  expect([...new Set(toBackend)].sort()).toEqual([
+    `GET /api/v1/article?doi=${encodeURIComponent(doi)}`,
+    'GET /api/v1/status',
+    `GET /api/v1/status-check?doi=${encodeURIComponent(doi)}`,
+    'GET /health',
+  ]);
   expect(egress.filter((r) => new URL(r.url).host === BACKEND_HOST).every((r) => !r.postData)).toBe(true);
 });
 
@@ -111,4 +116,71 @@ test('OP3-SEC-02 OP3-UNIT-12 a typed DOI: hostile OpenAlex text stays text, and 
   await field.fill('10.1234/unknown');
   await field.press('Enter');
   await expect(panel.getByText('OpenAlex no tiene este DOI. Revisa que esté bien escrito.')).toBeVisible();
+});
+
+const CHECKS = JSON.parse(readFileSync(fileURLToPath(new URL('../../fixtures/backend/status-checks.json', import.meta.url)), 'utf8')) as Record<
+  string,
+  { check: Record<string, unknown> }
+>;
+const checkFor = (name: string, doi: string) => ({ ...CHECKS[name], check: { ...CHECKS[name]?.check, doi } });
+
+test('OP12-E2E-02 OP12-A11Y-01 a retracted paper: the panel says so in text with an icon, with sources and dates; a notice page links the original', async ({
+  context,
+  extensionId,
+  serviceWorker,
+  pages,
+  backend,
+  egress,
+}) => {
+  const [article] = syntheticArticles(1);
+  if (!article) throw new Error('no fixture');
+  pages.set(article.path, article.html);
+  backend.state = 'on';
+  backend.token = TOKEN;
+  const retracted = '10.1016/s0140-6736(97)11096-0';
+  backend.statuses.set(retracted, checkFor('retraction', retracted));
+  backend.statuses.set('10.1016/s0140-6736(10)60175-4', checkFor('notice', '10.1016/s0140-6736(10)60175-4'));
+  await paired(serviceWorker);
+  const panel = await openPanel(context, extensionId);
+  await openPaper(context, `https://${FIXTURE_HOST}${article.path}`);
+  const field = panel.getByLabel('¿Conoces el DOI? Escríbelo o pégalo aquí');
+  await field.fill(retracted);
+  await field.press('Enter');
+
+  const status = panel.getByRole('region', { name: 'Estado del artículo' });
+  await expect(status.locator('strong')).toHaveText('Este artículo fue retractado.');
+  await expect(status.locator('[aria-hidden="true"]')).toHaveText('⚠');
+  await expect(status.getByText('Retractación · 2010-02-06 · Retraction Watch, vía Crossref')).toBeVisible();
+  await expect(status.getByText(/Comprobado en OpenAlex y Crossref el \d{4}-\d{2}-\d{2}\./)).toBeVisible();
+  await expect(status.locator('script, img, iframe')).toHaveCount(0);
+  // Keyboard: the notice links are reachable and nothing in the chip traps focus.
+  await status.getByRole('link').first().focus();
+  await panel.keyboard.press('Tab');
+  await expect(status.getByRole('link').nth(1)).toBeFocused();
+
+  await panel.getByRole('button', { name: 'Cambiar DOI' }).click();
+  await field.fill('10.1016/s0140-6736(10)60175-4');
+  await field.press('Enter');
+  await expect(status.locator('strong')).toContainText('Esta es una nota de retractación sobre otro artículo:');
+  await expect(status.getByRole('link', { name: retracted })).toHaveAttribute('href', `https://doi.org/${retracted}`);
+
+  const sent = egress.filter((r) => new URL(r.url).pathname === '/api/v1/status-check').map((r) => new URL(r.url).searchParams.get('doi'));
+  expect([...new Set(sent)]).toEqual([retracted, '10.1016/s0140-6736(10)60175-4']);
+});
+
+test('OP12-RES-03 when nothing could be checked the panel says so, never a clean-looking line', async ({ context, extensionId, serviceWorker, pages, backend }) => {
+  const [article] = syntheticArticles(1);
+  if (!article) throw new Error('no fixture');
+  pages.set(article.path, article.html);
+  backend.state = 'on';
+  backend.token = TOKEN;
+  await paired(serviceWorker);
+  const panel = await openPanel(context, extensionId);
+  await openPaper(context, `https://${FIXTURE_HOST}${article.path}`);
+  const field = panel.getByLabel('¿Conoces el DOI? Escríbelo o pégalo aquí');
+  await field.fill('10.1234/down');
+  await field.press('Enter');
+  const status = panel.getByRole('region', { name: 'Estado del artículo' });
+  await expect(status.getByText('No se pudo comprobar si hay retractaciones o avisos. Inténtalo más tarde.')).toBeVisible();
+  await expect(status.getByText(/No se encontró retractación/)).toHaveCount(0);
 });

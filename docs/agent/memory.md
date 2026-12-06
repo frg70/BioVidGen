@@ -1,12 +1,12 @@
 # BioVidGen — Project memory
 
-Last updated: 2026-11-07.
+Last updated: 2026-12-05.
 
 Update this file at the end of every working session, in the same PR as the work. Keep it short: state, numbers and facts belong here; explanations go in `reasoning.md` or the docs.
 
 ## Status
 - **Phase:** P0 (spikes + walking skeleton), **in progress**. Architecture changed 2026-11-05 (ADR-0010): Chrome extension (thin client) + local web app, both served by one Python backend on 127.0.0.1.
-- **Branches:** [PR #2](https://github.com/frg70/BioVidGen/pull/2) `feat/op5v-python-port` (whole chain from `docs/pipeline-v3`, review by commit) → [PR #3](https://github.com/frg70/BioVidGen/pull/3) `feat/be1-extension-client` (based on #2; retarget to `main` once #2 merges) → `feat/op3-resolve-metadata` (local). CI green on #2 and #3. The agent may not merge: the owner merges.
+- **Branches:** [PR #2](https://github.com/frg70/BioVidGen/pull/2) `feat/op5v-python-port` (whole chain from `docs/pipeline-v3`, review by commit) → [PR #3](https://github.com/frg70/BioVidGen/pull/3) `feat/be1-extension-client` (based on #2; retarget to `main` once #2 merges) → `feat/op3-resolve-metadata` (local) → `feat/op12-check-status` (local). CI green on #2 and #3. The agent may not merge: the owner merges.
 - `app/` (v1 notes) deleted with owner approval, 2026-11-06. Its user flow is recorded in `docs/process-design/process-map.md`.
 - **Docs pipeline: complete.**
   - Discovery: `docs/discovery/`
@@ -55,7 +55,15 @@ Update this file at the end of every working session, in the same PR as the work
   - panel header (authors, journal, year, type, keywords, topic) once paired; typed DOIs are now checked;
   - 62 backend OP3 tests, 1,850 backend total; 165 unit, 28 e2e; catalog OP3 39/43 (open: spike rows only);
   - mutation 98.1% (target 80%); first run 80.6% found 18 untested cut points and limits. Nightly workflow `nightly.yml` runs OP3-PERF-02 and the OP5V and OP3 mutation runs (first run happens after merge to main).
-- [ ] **Next:** OP12 Status (panel path) → OP4 Text (DOM only) → OP5 stub → OP13 Export.
+- [x] **OP12 Check status, panel path** on `feat/op12-check-status`, in the backend (D38; owner decided UNIT-10, 11, 25 and the notice map on 2026-12-05):
+  - `GET /api/v1/status-check?doi=`: OpenAlex `is_retracted` + Crossref `updated-by` in parallel, every time the panel shows a DOI; SQLite `status_checks`, 5 per DOI; chip in the panel with sources, dates and notice DOIs;
+  - natures: retraction > withdrawal (own nature) > EoC > unclassified > reinstatement > correction > none_found; preprint = DOI pattern or Crossref `posted-content` (no OpenAlex type); notice pages name the original; "cambió desde" when severity rose; a lost source never shows less than the last check;
+  - 44 backend OP12 tests, 25 extension unit, 2 e2e; KPI-04 on 234 preprints + 100 CSHL articles: recall 100%, 0 false;
+  - catalog OP12 30/58; open: list path (P1: UNIT-15…18, 23, PROP-03/04, INT-01, E2E-01, SEC-02/03, RES-04, PERF), spike HYP rows (numbers in the plan), weekly KPI-01…03 and CON-02 (no workflow yet), VAL-01, HUM-01 (physician sign-off of the strings), MUT-01 (see runbook);
+  - live: 7 DOIs classified right (retraction, notice, EoC, clean, preprint, withdrawn, Genome Research); check p50 0.52 s, max 1.68 s;
+  - mutation 98.6% (target 90%); first run 80% and second 95.7% found real gaps (another-DOI Crossref answers, untyped notices, sort keys), tests added, code unchanged. 2 equivalent survivors;
+  - found and fixed a shared cost: a new TLS context per fetch cost ~0.6 s on Windows (OP3 too); one per process now.
+- [ ] **Next:** OP4 Text (DOM only) → OP5 stub → OP13 Export.
 - [ ] VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel skeleton.
 - [ ] **P0 exit:**
   - one paper flows from detection to export on 3 publishers;
@@ -74,7 +82,7 @@ Human track, in parallel. It is on the critical path through ADR-0008.
 |---|---|---|---|---|
 | S1 | Gemini Nano: availability, context size, Spanish quality on 10 abstracts, `responseConstraint` support | [pending] | | OP5 adapter; default provider |
 | S2 | Extension -> local server on 127.0.0.1 (Local Network Access); `OLLAMA_ORIGINS` | **Pass.** (1) Chromium 156 headless: extension page + service worker reach `http://127.0.0.1` with no host permission (CORS preflight with `Origin: chrome-extension://<id>`); a public page is blocked before sending. (2) **Google Chrome 156 stable, headed** (extension loaded via CDP `Extensions.loadUnpacked`, throwaway profile): extension page and service worker -> backend 200, **no prompt**; toolbar click (Extensions menu -> BioVidGen) opens the side panel; a **public page triggers the LNA permission bubble** ("quiere: Acceder a otras aplicaciones y servicios de este dispositivo", Permitir/Bloquear) instead of a silent block. Not checked: Ollama `OLLAMA_ORIGINS` | 2026-11-05 | If a user clicks Permitir on a malicious site, only the backend checks stop it: Origin allowlist + token (BE0-SEC-03/02) are load-bearing, never relax them |
-| S3 | Exact OpenAlex/Crossref retraction, EoC and preprint queries; OpenAlex `pmid` filter; recall/precision on samples | [pending] | | OP12 |
+| S3 | Exact OpenAlex/Crossref retraction, EoC and preprint queries; OpenAlex `pmid` filter; recall/precision on samples | **Pass** (H1–H4). OpenAlex `is_retracted` recall 99.7% on 299 RW retractions; either source 99.7%, 0/300 clean flagged; Crossref labels 100/100 EoC; `/works/{doi}` `updated-by` answers H3, `filter=updates:` misses RW-only notices; DOI pattern 34/34 and 0/50 CSHL; both-host p95 0.54 s. `pmid` filter not tested (list path, P1) | 2026-11-07 | D37, D38; table in the OP12 plan §2 |
 | S4 | Side-panel call lifetime vs service-worker shutdown | [pending] | | orchestration |
 | S5 | Live free-tier quotas and `json_schema` support: Gemini, Groq, OpenRouter | [pending] | | OP5, Gate 2 headroom |
 | S6 | Citicious code + licence | [pending] | | ADR-0009 |
@@ -114,8 +122,12 @@ Format: fact (date, source).
 - Python 3.12 has Unicode 15.0, Node 22 has 16.0. Only characters unassigned in Python differ. (2026-11-05, OP5V-PY-02)
 - mutmut 3.8.1 refuses native Windows ("please use the WSL"). cosmic-ray 8.7.0 pulls yattag (LGPL), refused by the licence gate. (2026-11-05, ran both)
 
+- Crossref holds bioRxiv and medRxiv records under openRxiv's prefix owner `10.64898` (456,834 posted-content works, old `10.1101/…` DOIs included); `prefixes/10.1101/works?filter=type:posted-content` lists only 34. (2026-12-05, Crossref API)
+- OpenAlex sets `is_retracted: true` on a retraction notice itself (Wakefield notice `10.1016/s0140-6736(10)60175-4`). (2026-11-07, S3)
+- Crossref puts a self-referencing `withdrawal` in both `updated-by` and `update-to` of Elsevier "WITHDRAWN" articles. (2026-11-07, S3 fixture)
+
 **Still `[verify]`:**
-- Crossref `filter=updates:{doi}` / `updated-by`
+- Crossref's name for a reinstatement update (not seen in 400 RW samples)
 - OpenAlex `pmid` filter
 - Prompt API names and `responseConstraint`
 - the Ollama version that added structured outputs
@@ -155,7 +167,7 @@ Format: fact (date, source).
   - collapsed sections;
   - PDF viewer;
   - PMID lists;
-  - retraction-and-replacement and withdrawn preprints;
+  - ~~retraction-and-replacement and withdrawn preprints~~ resolved 2026-12-05 (D38);
   - wrong-language output;
   - symbol normalisation;
   - out-of-scope surfaces;
@@ -166,6 +178,7 @@ Format: fact (date, source).
 - Resolved 2026-11-05: D26 OP5V-PERF-01 asserts p95 ≤ 100 ms (plan fail line); 20 ms is a tracked target.
 - Resolved 2026-11-05: VW1 does **not** hide `abstract_only` sections that have rejected quotes (status stays `abstract_only`, plan §4).
 - Resolved 2026-11-05: the human track (OP11, interviews, instructor demos) **runs in parallel** with P0 code.
+- Resolved 2026-12-05 (owner, D38): Crossref `withdrawal`/`removal` → own nature `withdrawal`; retraction + `new_version` → retraction with a "versión nueva" note; "cambió desde {fecha}" built now; known extra types map to correction, unknown ones to "aviso no clasificado".
 
 ## Gotchas learned
 Append as you find them, one line each, with the date.
@@ -198,8 +211,13 @@ Append as you find them, one line each, with the date.
 - 2026-11-07: Timing tests fail while a mutation run holds the cores (OP3-RES-02 took >1.5 s): bounds now leave room; do not run timing tests next to a mutation run.
 - 2026-11-07: e2e OP1-UNIT-10 failed once in a full run and passed alone and on the rerun (load).
 - 2026-11-05: Starlette TestClient warns that httpx is deprecated in favour of `httpx2`; harmless for now (dev only).
+- 2026-12-05: Vitest from Git Bash fails with "Vitest failed to find the runner" because the cwd drive letter is lower case (`c:`). Run it from PowerShell (`C:`).
+- 2026-12-05: Crossref `sample=` under prefix 10.1101 returns at most 34 preprints (see verified facts); the spike's 34 was this, not chance.
+- 2026-12-05: Chrome i18n message names allow only `[A-Za-z0-9_@]`: no hyphens.
+- 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
+- 2026-12-05: OP12 panel path. Owner decided the four `[decide]` items (D38). Built test-first in the backend (red: collection error → 43 green), then the panel chip. First mutation run 80% found untested `date-parts`, `partial_retraction`, withdrawal cancelled by reinstatement, same-day ordering, caps; tests added, code unchanged. KPI-04 sample showed Crossref's openRxiv move.
 - 2026-11-07: Merge of PR #2 refused to the agent (needs the owner). PR #3 opened for BE1, CI green. OP3 spike: H1 and H3 pass, H2 fails; owner approved OpenAlex only (D36). OP3 built test-first in the backend, then the panel header.
 - 2026-11-06 (h): Owner approved deleting `app/`, the PR and step 3. PR #2 opened; first CI run failed on Linux locale, fixed, green. BE1 built test-first; real-browser check caught nothing, but self-review found 2 keyboard bugs (tests first).
 - 2026-11-06 (g): `npm run catalog` now reads Python test docstrings, so backend IDs count. E2E rerun, 21/21.

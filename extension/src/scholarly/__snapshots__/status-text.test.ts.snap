@@ -1,0 +1,230 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > changed 1`] = `
+{
+  "details": [
+    {
+      "doi": "10.1016/s0140-6736(10)60175-4",
+      "text": "Retractación · 2010-02-06 · Retraction Watch, vía Crossref",
+    },
+    {
+      "doi": "10.1016/s0140-6736(04)15715-2",
+      "text": "Corrección · 2004-03-06 · Retraction Watch, vía Crossref",
+    },
+    {
+      "text": "Cambió desde tu consulta del 2026-11-01.",
+    },
+    {
+      "text": "Comprobado en OpenAlex y Crossref el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "text": "Este artículo fue retractado.",
+  },
+  "severity": "alert",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > correction 1`] = `
+{
+  "details": [
+    {
+      "doi": "10.9999/notice",
+      "text": "Corrección · 2019-01-01 · la editorial, vía Crossref",
+    },
+    {
+      "text": "Comprobado en OpenAlex y Crossref el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "text": "Este artículo tiene una corrección publicada.",
+  },
+  "severity": "info",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > expression_of_concern 1`] = `
+{
+  "details": [
+    {
+      "doi": "10.1093/ecco-jcc/jjab227",
+      "text": "Expresión de preocupación · 2022-01-24 · Retraction Watch, vía Crossref",
+    },
+    {
+      "text": "Comprobado en OpenAlex y Crossref el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "text": "La revista publicó una expresión de preocupación sobre este artículo.",
+  },
+  "severity": "alert",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > none_found 1`] = `
+{
+  "details": [],
+  "headline": {
+    "text": "No se encontró retractación en OpenAlex y Crossref al 2026-12-05.",
+  },
+  "severity": "info",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > notice 1`] = `
+{
+  "details": [
+    {
+      "text": "Comprobado en OpenAlex y Crossref el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "doi": "10.1016/s0140-6736(97)11096-0",
+    "text": "Esta es una nota de retractación sobre otro artículo:",
+  },
+  "severity": "info",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > preprint 1`] = `
+{
+  "details": [
+    {
+      "text": "Es un preprint: una versión difundida antes de la revisión por pares.",
+    },
+    {
+      "doi": "10.1007/s12035-026-06127-w",
+      "text": "Versión publicada relacionada:",
+    },
+    {
+      "text": "OpenAlex no respondió sobre este DOI: el resultado viene solo de la otra fuente.",
+    },
+  ],
+  "headline": {
+    "text": "No se encontró retractación en Crossref al 2026-12-05.",
+  },
+  "severity": "info",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > reinstatement 1`] = `
+{
+  "details": [
+    {
+      "text": "Retractación · sin fecha · OpenAlex",
+    },
+    {
+      "doi": "10.9999/notice",
+      "text": "Retractación · 2010-01-01 · Retraction Watch, vía Crossref",
+    },
+    {
+      "doi": "10.9999/notice",
+      "text": "Restitución · 2012-06-01 · la editorial, vía Crossref",
+    },
+    {
+      "text": "Comprobado en OpenAlex y Crossref el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "text": "Este artículo fue retractado y después restituido.",
+  },
+  "severity": "info",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > replaced 1`] = `
+{
+  "details": [
+    {
+      "text": "Retractación · sin fecha · OpenAlex",
+    },
+    {
+      "doi": "10.9999/notice",
+      "text": "Retractación · 2020-01-01 · la editorial, vía Crossref",
+    },
+    {
+      "doi": "10.9/new",
+      "text": "Existe una versión nueva:",
+    },
+    {
+      "text": "Comprobado en OpenAlex y Crossref el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "text": "Este artículo fue retractado.",
+  },
+  "severity": "alert",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > retraction 1`] = `
+{
+  "details": [
+    {
+      "doi": "10.1016/s0140-6736(10)60175-4",
+      "text": "Retractación · 2010-02-06 · Retraction Watch, vía Crossref",
+    },
+    {
+      "doi": "10.1016/s0140-6736(04)15715-2",
+      "text": "Corrección · 2004-03-06 · Retraction Watch, vía Crossref",
+    },
+    {
+      "text": "Comprobado en OpenAlex y Crossref el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "text": "Este artículo fue retractado.",
+  },
+  "severity": "alert",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > stale 1`] = `
+{
+  "details": [
+    {
+      "text": "No se pudo actualizar: este es el resultado guardado el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "text": "No se encontró retractación en OpenAlex y Crossref al 2026-12-05.",
+  },
+  "severity": "info",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > unclassified 1`] = `
+{
+  "details": [
+    {
+      "doi": "10.9999/notice",
+      "text": "Aviso no clasificado (err) · 2020-01-01 · la editorial, vía Crossref",
+    },
+    {
+      "text": "Comprobado en OpenAlex y Crossref el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "text": "Hay un aviso sobre este artículo que no se pudo clasificar. Revísalo.",
+  },
+  "severity": "alert",
+}
+`;
+
+exports[`OP12 wording > OP12-CON-01 every backend example parses and renders; one snapshot per nature > withdrawal 1`] = `
+{
+  "details": [
+    {
+      "doi": "10.1234/paper",
+      "text": "Retiro · 2019-05-01 · la editorial, vía Crossref",
+    },
+    {
+      "text": "Comprobado en OpenAlex y Crossref el 2026-12-05.",
+    },
+  ],
+  "headline": {
+    "text": "Este artículo fue retirado.",
+  },
+  "severity": "alert",
+}
+`;

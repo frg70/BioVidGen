@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ResolvedSchema, type Resolved } from '../contracts/article';
+import { StatusResultSchema, type StatusResult } from '../contracts/status-check';
 import { BACKEND_HOST } from '../core/egress';
 import type { Http } from '../core/http';
 import { createDefaultHttp } from '../core/http';
@@ -20,6 +21,8 @@ export type BackendCode = 'BACKEND_OFF' | 'WRONG_ORIGIN' | 'UNPAIRED' | 'TOKEN_R
 export type BackendResult = Result<null, BackendCode>;
 /** NOT_FOUND: OpenAlex has no such DOI · UPSTREAM_DOWN: OpenAlex unreachable and nothing saved · UPSTREAM_INVALID: a bad answer. */
 export type ArticleCode = 'BACKEND_OFF' | 'UNPAIRED' | 'TOKEN_REJECTED' | 'NOT_FOUND' | 'UPSTREAM_DOWN' | 'UPSTREAM_INVALID';
+/** UPSTREAM_DOWN: neither OpenAlex nor Crossref answered and nothing is saved · UPSTREAM_INVALID: a bad answer. */
+export type StatusCode = Exclude<ArticleCode, 'NOT_FOUND'>;
 
 export interface TokenStore {
   get(): Promise<unknown>;
@@ -64,25 +67,33 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
     return typeof token === 'string' && TOKEN.test(token) ? token : null;
   }
 
-  return {
-    /** OP3: the article's metadata, which the backend gets from OpenAlex. Only the DOI is sent. */
-    async article(doi: string, runId: RunId): Promise<Result<Resolved, ArticleCode>> {
-      const token = await storedToken();
-      if (token === null) return err('UNPAIRED');
-      const url = `${BASE}/api/v1/article?doi=${encodeURIComponent(doi)}`;
-      // The backend retries OpenAlex itself (up to 3 attempts of about 7.5 s each), so this client does not.
-      const got = await http.get(url, { timeoutMs: 30_000, retry: false, headers: { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId } });
-      if (got.ok) {
-        try {
-          const parsed = ResolvedSchema.safeParse(await got.value.json());
-          return parsed.success ? ok(parsed.data) : err('UPSTREAM_INVALID');
-        } catch {
-          return err('UPSTREAM_INVALID');
-        }
+  /** A DOI lookup on the backend. Only the DOI is sent. */
+  async function byDoi<T>(path: string, doi: string, runId: RunId, schema: z.ZodType<T>): Promise<Result<T, ArticleCode>> {
+    const token = await storedToken();
+    if (token === null) return err('UNPAIRED');
+    const url = `${BASE}${path}?doi=${encodeURIComponent(doi)}`;
+    // The backend retries upstream itself (up to 3 attempts of about 7.5 s each), so this client does not.
+    const got = await http.get(url, { timeoutMs: 30_000, retry: false, headers: { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId } });
+    if (got.ok) {
+      try {
+        const parsed = schema.safeParse(await got.value.json());
+        return parsed.success ? ok(parsed.data) : err('UPSTREAM_INVALID');
+      } catch {
+        return err('UPSTREAM_INVALID');
       }
-      const byStatus: Record<number, ArticleCode> = { 401: 'TOKEN_REJECTED', 404: 'NOT_FOUND', 503: 'UPSTREAM_DOWN' };
-      if (got.code === 'HTTP_ERROR' || got.code === 'UPSTREAM_ERROR') return err(byStatus[got.status ?? 0] ?? 'UPSTREAM_INVALID');
-      return err('BACKEND_OFF');
+    }
+    const byStatus: Record<number, ArticleCode> = { 401: 'TOKEN_REJECTED', 404: 'NOT_FOUND', 503: 'UPSTREAM_DOWN' };
+    if (got.code === 'HTTP_ERROR' || got.code === 'UPSTREAM_ERROR') return err(byStatus[got.status ?? 0] ?? 'UPSTREAM_INVALID');
+    return err('BACKEND_OFF');
+  }
+
+  return {
+    /** OP3: the article's metadata, which the backend gets from OpenAlex. */
+    article: (doi: string, runId: RunId): Promise<Result<Resolved, ArticleCode>> => byDoi('/api/v1/article', doi, runId, ResolvedSchema),
+    /** OP12: retraction, expression-of-concern and preprint status, which the backend checks in OpenAlex and Crossref. */
+    async statusCheck(doi: string, runId: RunId): Promise<Result<StatusResult, StatusCode>> {
+      const got = await byDoi('/api/v1/status-check', doi, runId, StatusResultSchema);
+      return got.ok || got.code !== 'NOT_FOUND' ? (got as Result<StatusResult, StatusCode>) : err('UPSTREAM_INVALID');
     },
     /** Where things stand now. Called when the panel opens and when the student asks to retry. */
     async check(runId: RunId): Promise<BackendResult> {
