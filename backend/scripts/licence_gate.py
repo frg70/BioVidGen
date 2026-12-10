@@ -49,8 +49,46 @@ def is_allowed(expr: str | None, scope: str) -> bool:
     if not expr:
         return False
     ok = RUNTIME_OK | (DEV_EXTRA if scope == "dev" else set())
-    alternatives = expr.replace("(", " ").replace(")", " ").split(" OR ")
-    return any(all(part.strip() in ok for part in alt.split(" AND ")) for alt in alternatives)
+    tokens = expr.replace("(", " ( ").replace(")", " ) ").split()
+    pos = 0
+
+    def atom() -> bool:
+        nonlocal pos
+        if pos >= len(tokens):
+            raise ValueError("ends early")
+        t = tokens[pos]
+        pos += 1
+        if t == "(":
+            value = either()
+            if pos >= len(tokens) or tokens[pos] != ")":
+                raise ValueError("unbalanced")
+            pos += 1
+            return value
+        if t in (")", "AND", "OR", "WITH"):
+            raise ValueError(t)  # WITH exceptions fail closed
+        return t in ok
+
+    def both() -> bool:
+        nonlocal pos
+        value = atom()
+        while pos < len(tokens) and tokens[pos] == "AND":
+            pos += 1
+            value = atom() and value
+        return value
+
+    def either() -> bool:
+        nonlocal pos
+        value = both()
+        while pos < len(tokens) and tokens[pos] == "OR":
+            pos += 1
+            value = both() or value
+        return value
+
+    try:
+        value = either()
+    except ValueError:
+        return False
+    return value and pos == len(tokens)  # SPDX: AND binds tighter than OR; parentheses group
 
 
 def licence_of(d: Dist) -> str | None:

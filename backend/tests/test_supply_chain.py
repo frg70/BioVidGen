@@ -40,6 +40,12 @@ def test_be0_sec_08_licence_policy() -> None:
         assert not is_allowed(lic, "dev"), lic
         assert not is_allowed(lic, "runtime"), lic
     assert is_allowed("MIT OR GPL-3.0", "runtime")  # dual licence: we take MIT
+    # Parentheses bind: "(MIT OR Apache-2.0) AND GPL-3.0" always needs GPL. Found 2026-12-10, read as MIT OR (...).
+    assert not is_allowed("(MIT OR Apache-2.0) AND GPL-3.0", "runtime")
+    assert not is_allowed("GPL-3.0 AND (MIT OR BSD-3-Clause)", "dev")
+    assert is_allowed("(MIT OR GPL-3.0) AND BSD-3-Clause", "runtime")
+    assert is_allowed("Apache-2.0 AND (MIT OR GPL-3.0)", "runtime")
+    assert not is_allowed("(MIT OR Apache-2.0", "runtime")  # unbalanced: fail closed
 
 
 def test_be0_sec_08_licence_check_reports_scope() -> None:
