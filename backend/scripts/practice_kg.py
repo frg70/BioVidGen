@@ -144,13 +144,9 @@ def to_article_text(xml: bytes, doi: str) -> dict[str, object]:
         t = " ".join("".join(fn.itertext()).split())
         if any(k in t.lower() for k in ("competing interest", "conflict of interest", "conflicts of interest")):
             back_texts.append(t)
-    if back_texts and "conclusions" not in sections:
-        sections["conclusions"] = {"text": "", "headingSeen": None, "mergedWith": None}
     if back_texts:
-        # ponytail: ArticleText has no back-matter section, so declarations ride at the end of conclusions
-        # (KG1 plan §open: delta D39 proposes a `declarations` section).
-        sections["conclusions"]["text"] = (str(sections["conclusions"]["text"]) + "\n" + "\n".join(back_texts)).strip()
-    names = ("abstract", "introduction", "methods", "results", "discussion", "conclusions")
+        sections["declarations"] = {"text": "\n".join(back_texts), "headingSeen": None, "mergedWith": None}  # D39
+    names = ("abstract", "introduction", "methods", "results", "discussion", "conclusions", "declarations")
     body_text = "\n".join(str(s["text"]) for s in sections.values())
     return {
         "doi_norm": doi,
@@ -162,7 +158,7 @@ def to_article_text(xml: bytes, doi: str) -> dict[str, object]:
         "usable": True,
         "truncated": False,
         "headingsVersion": "practice-0",
-        "schemaVersion": 1,
+        "schemaVersion": 2,
     }
 
 

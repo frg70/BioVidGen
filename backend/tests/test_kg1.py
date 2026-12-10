@@ -80,7 +80,7 @@ def article(doi: str = DOI, sections: dict[str, str] | None = None) -> ArticleTe
             "usable": True,
             "truncated": False,
             "headingsVersion": "1",
-            "schemaVersion": 1,
+            "schemaVersion": 2,
         }
     )
 
@@ -285,13 +285,19 @@ def test_kg1_unit_06_author_statements(built: Path) -> None:
 
 
 def test_kg1_unit_07_conflict_of_interest(built: Path, db: Path) -> None:
-    """KG1-UNIT-07 a statement in any section is found; none found is notFound, never 'none declared'."""
+    """KG1-UNIT-07 a statement in any section, declarations included, is found; none found is notFound."""
     a = ask(built, "COI")
     assert a.items[0].text == "Competing interests: the authors declare no conflict of interest."
     secs = {k: v for k, v in SECTIONS.items() if k != "conclusions"}
     GraphBuilder(db, fetch=OpenAlex()).build(article(OTHER, secs), new_run_id())
     none = ask(db, "COI", doi=OTHER)
     assert none.notFound and none.items == []
+    back = {
+        "conclusions": "Reminders worked.",
+        "declarations": "Funding: none. The authors declare no competing interests here.",
+    }
+    got = [f for f in ex.extract(article(FRESH, back)).facts if f.kind == "coi"]
+    assert [f.quote.section for f in got] == ["declarations"]  # D39: back matter has its own section
 
 
 def test_kg1_unit_08_abbreviations() -> None:

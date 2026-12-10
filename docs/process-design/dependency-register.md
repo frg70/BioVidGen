@@ -54,6 +54,7 @@ Checked 2026-11-05 with `npm view <pkg> version license` (npm registry metadata 
 |---|---|---|---|---|---|
 | preact | 11.1.1 | MIT ✅ | **runtime** | side panel / options UI | JSX via tsconfig `jsxImportSource: "preact"`; no Vite plugin needed |
 | dexie | 4.4.7 | **Apache-2.0** ✅ | **runtime** | IndexedDB wrapper | tech-spec-v3 §3 said "MIT ⚠️ verify": it is Apache-2.0, still allowed |
+| @mozilla/readability | 0.6.0 | Apache-2.0 ✅ (npm registry, 2026-12-10) | **runtime** | OP4 main-content extraction in the content script, on a visibility-pruned clone | Added 2026-12-10, owner approved; no dependencies of its own. DOMPurify (MPL-2.0 OR Apache-2.0) **not** added: OP4 reads `textContent` only and never renders HTML |
 | zod | 4.6.7 | MIT ✅ | **runtime** | schemas at every boundary; `z.toJSONSchema()` for eval | Zod 4 exports JSON Schema natively, so `zod-to-json-schema` is **not** needed |
 | wxt | 0.21.5 | MIT ✅ | dev (its small runtime helpers are bundled) | extension framework, build, zip | Register previously listed 0.20.x |
 | typescript | 6.0.3 | Apache-2.0 ✅ | dev | type checking | 7.0.2 is latest, but typescript-eslint 8.72 requires `<6.1.0` |

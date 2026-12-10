@@ -35,7 +35,7 @@ def article(text: str, source: str = "dom", name: str = "results") -> ArticleTex
         usable=True,
         truncated=False,
         headingsVersion="h1",
-        schemaVersion=1,
+        schemaVersion=2,
     )
 
 
@@ -315,7 +315,7 @@ def test_performance() -> None:
         usable=True,
         truncated=False,
         headingsVersion="h1",
-        schemaVersion=1,
+        schemaVersion=2,
     )
     quote = "No serious adverse events were attributed to the intervention"
 

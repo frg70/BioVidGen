@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SectionNameSchema } from './pipeline';
 
 /**
  * Criba answer v1, as the backend sends it (backend/src/biovidgen/graph/contracts.py; KG1 plan §4, ADR-0012).
@@ -28,7 +29,7 @@ export type CribaQuestion = (typeof CRIBA_QUESTIONS)[number];
 const Text = z.string().max(20_000);
 
 export const CribaQuoteSchema = z.strictObject({
-  section: z.enum(['abstract', 'introduction', 'methods', 'results', 'discussion', 'conclusions']),
+  section: SectionNameSchema,
   start: z.number().int().nonnegative(),
   end: z.number().int().nonnegative(),
   text: Text,

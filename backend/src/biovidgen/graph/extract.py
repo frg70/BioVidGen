@@ -16,14 +16,14 @@ from .contracts import Quote
 LEXICON = json.loads((Path(__file__).parent / "lexicon.json").read_text("utf-8"))
 LEXICON_VERSION: str = LEXICON["version"]
 
-ORDER = ("abstract", "introduction", "methods", "results", "discussion", "conclusions")
+ORDER = ("abstract", "introduction", "methods", "results", "discussion", "conclusions", "declarations")
 SECTIONS_FOR = {
     "sample_size": ("abstract", "methods", "results"),
     "gap": ("introduction", "abstract"),
     "aim": ("introduction", "abstract", "methods"),
     "contribution": ("discussion", "conclusions", "abstract"),
     "limitation": ("discussion", "conclusions"),
-    "coi": tuple(reversed(ORDER)),
+    "coi": tuple(reversed(ORDER)),  # declarations first: where OP4 puts the back matter (D39)
 }
 # The caps bound a paper to 3 + 5 + len(methods) + 23 facts (58 with lexicon v2); no separate total cap.
 CAP = {"design": 3, "sample_size": 5, "gap": 5, "aim": 5, "contribution": 5, "limitation": 5, "coi": 3}

@@ -2,10 +2,19 @@ import { z } from 'zod';
 
 /**
  * Contracts for OP4 → OP5 → OP5V (OP5V plan §5, OP4 plan §5, deltas D7, D22).
- * Additive changes only within schemaVersion 1 (OP5V-TYPE-01).
+ * Additive changes only within a schemaVersion (OP5V-TYPE-01). ArticleText v2 (D39, 2026-12-10) adds the
+ * `declarations` section: conflict of interest, funding, ethics, data availability. It sorts last.
  */
 
-export const SECTION_NAMES = ['abstract', 'introduction', 'methods', 'results', 'discussion', 'conclusions'] as const;
+export const SECTION_NAMES = [
+  'abstract',
+  'introduction',
+  'methods',
+  'results',
+  'discussion',
+  'conclusions',
+  'declarations',
+] as const;
 export const SectionNameSchema = z.enum(SECTION_NAMES);
 export type SectionName = z.infer<typeof SectionNameSchema>;
 
@@ -14,7 +23,7 @@ export const SUMMARY_KEYS = ['methodology', 'results', 'conclusions'] as const;
 export const SummaryKeySchema = z.enum(SUMMARY_KEYS);
 export type SummaryKey = z.infer<typeof SummaryKeySchema>;
 
-/** ArticleTextSchema v1 (OP4 plan §5). Produced by OP4; OP5V reads it. */
+/** ArticleTextSchema v2 (OP4 plan §5, D39). Produced by the backend from OP4's blocks; OP5V reads it. */
 export const ArticleTextSchema = z.strictObject({
   doi_norm: z.string(),
   contentHash: z.string(),
@@ -28,7 +37,7 @@ export const ArticleTextSchema = z.strictObject({
   usable: z.boolean(),
   truncated: z.boolean(),
   headingsVersion: z.string(),
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
 });
 export type ArticleText = z.infer<typeof ArticleTextSchema>;
 

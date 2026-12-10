@@ -108,7 +108,7 @@ def abstract_text(article: Article) -> ArticleText:
             "usable": bool(abstract),
             "truncated": False,
             "headingsVersion": "openalex",
-            "schemaVersion": 1,
+            "schemaVersion": 2,
         }
     )
 

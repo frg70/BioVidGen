@@ -9,9 +9,10 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StrictStr, StringConstraints
 
-SECTION_NAMES = ("abstract", "introduction", "methods", "results", "discussion", "conclusions")
+# ArticleText v2 (D39, 2026-12-10) adds `declarations` (conflict of interest, funding, ethics, data); it sorts last.
+SECTION_NAMES = ("abstract", "introduction", "methods", "results", "discussion", "conclusions", "declarations")
 SUMMARY_KEYS = ("methodology", "results", "conclusions")
-SectionName = Literal["abstract", "introduction", "methods", "results", "discussion", "conclusions"]
+SectionName = Literal["abstract", "introduction", "methods", "results", "discussion", "conclusions", "declarations"]
 SummaryKey = Literal["methodology", "results", "conclusions"]
 Status = Literal["verified", "no_verificado", "abstract_only", "failed"]
 RejectReason = Literal["NOT_FOUND", "QUOTE_TOO_SHORT", "QUOTE_TOO_LONG"]
@@ -58,7 +59,7 @@ class ArticleText(_Model):
     usable: bool
     truncated: bool
     headingsVersion: Text
-    schemaVersion: Literal[1]
+    schemaVersion: Literal[2]
 
 
 class DraftQuote(_Model):

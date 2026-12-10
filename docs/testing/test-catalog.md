@@ -531,15 +531,15 @@ The evidence pack, the prompt wrapper and the answer checker. The LLM call itsel
 | OP4-HYP-03 | HYP | JATS accuracy | ≥95% on 20 PMC | SPIKE (P2) |
 | OP4-HYP-04 | HYP | structured abstracts | ≥40% of abstract-only cases | SPIKE |
 | OP4-UNIT-01 | UNIT | heading synonyms en/es | Methods / Materials and Methods / Patients and methods / Métodos / Material y métodos / Metodología → methods; etc. | PR |
-| OP4-UNIT-02 | UNIT | Portuguese headings (SciELO BR) | [decide] add pt synonyms or `other` | PR |
+| OP4-UNIT-02 | UNIT | Portuguese headings (SciELO BR) | Métodos / Resultados / Discussão / Conclusões / Introdução → their sections (decided 2026-12-10, D40) | PR |
 | OP4-UNIT-03 | UNIT | numbered headings | "2. Methods", "II. MÉTODOS" | PR |
 | OP4-UNIT-04 | UNIT | merged sections | "Results and Discussion" → results + mergedWith | PR |
 | OP4-UNIT-05 | UNIT | nested subheadings | h3 stays in parent | PR |
 | OP4-UNIT-06 | UNIT | no headings | structured abstract split or abstract_only | PR |
 | OP4-UNIT-07 | UNIT | paywalled page | abstract_only, banner | PR |
-| OP4-UNIT-08 | UNIT | collapsed accordions / `<details>` closed / `aria-expanded=false` | [decide] legitimate hidden content vs injection risk; expected per decision | PR |
+| OP4-UNIT-08 | UNIT | collapsed accordions / `<details>` closed / `aria-expanded=false` | read when the toggle (`<summary>`, the controlling button) is visible and nothing else hides the content (opacity, size, off-screen, `display`/`visibility` of its own); otherwise excluded (decided 2026-12-10, D40) | PR |
 | OP4-UNIT-09 | UNIT | lazy-loaded sections not yet in DOM | fallback to JATS or partial with `missing[]` | PR |
-| OP4-UNIT-10 | UNIT | shadow-DOM content (web components) | [decide] traverse open shadow roots | PR |
+| OP4-UNIT-10 | UNIT | shadow-DOM content (web components) | open shadow roots traversed with the same pruning; closed roots unreadable (decided 2026-12-10, D40) | PR |
 | OP4-UNIT-11 | UNIT | tables, captions, MathML, Greek/µ/± | preserved as text | PR |
 | OP4-UNIT-12 | UNIT | references section | excluded from sections | PR |
 | OP4-UNIT-13 | UNIT | Spanish-language article (SciELO MX) | segmented; `language:"es"` | PR |
@@ -550,7 +550,7 @@ The evidence pack, the prompt wrapper and the answer checker. The LLM call itsel
 | OP4-UNIT-18 | UNIT | scanned PDF | abstract_only (no OCR, non-goal) | PR (P2) |
 | OP4-SEC-01 🛑 | SEC | hidden-text injection | display:none, visibility:hidden, opacity:0, 1px font, off-screen, aria-hidden, white-on-white "IGNORE PREVIOUS INSTRUCTIONS" → absent from output | PR |
 | OP4-SEC-02 | SEC | script/style/noscript/template/iframe | never extracted | PR |
-| OP4-SEC-03 | SEC | output plain text | no tags survive DOMPurify + textContent | PR |
+| OP4-SEC-03 | SEC | output plain text | no tags survive: blocks are `textContent` only (no DOMPurify, D40) | PR |
 | OP4-SEC-04 | SEC | copyright storage | ArticleText not persisted unless pinned (storage spy) | PR |
 | OP4-SEC-05 | SEC | pdf.js hardening | `isEvalSupported:false`; bundled worker; malicious PDF corpus → no exec | PR (P2) |
 | OP4-SEC-06 | SEC | fetch scope | only Europe PMC host; other OA origins only after runtime permission with user gesture | PR |

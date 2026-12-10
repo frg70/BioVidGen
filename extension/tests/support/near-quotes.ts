@@ -32,7 +32,7 @@ export function corpusText(source: ArticleText['source'] = 'dom', sections = COR
     usable: true,
     truncated: false,
     headingsVersion: 'h1',
-    schemaVersion: 1,
+    schemaVersion: 2,
   };
 }
 
