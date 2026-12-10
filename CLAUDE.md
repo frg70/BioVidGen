@@ -59,7 +59,7 @@ backend/                BE0   Python 3.12 + uv + FastAPI + SQLite, 127.0.0.1 onl
   src/biovidgen/        config, security (token, Origin/Host, CORS, body limit), db, log, app
   src/biovidgen/summary/  OP5V: contracts, normaliser, evidence, validate (ADR-0010 step 2)
   src/biovidgen/scholarly/  OP3: http (stdlib, allowlist), openalex, resolve (cache, sole writer of articles); OP12: status (decide), check (sole writer of status_checks)
-  src/biovidgen/graph/    KG1 (ADR-0012): extract + lexicon.json (rules), landscape (OpenAlex ids only), build (sole writer of kg_nodes/kg_edges), criba (questions)
+  src/biovidgen/graph/    KG1 (ADR-0012): extract + lexicon.json (rules), landscape (OpenAlex ids only), build (sole writer of kg_nodes/kg_edges), criba (questions), qa (ADR-0013 evidence pack + answer check; no LLM call until OP5)
   scripts/              licence_gate.py (rule 8), mutation_run.py (OP5V-MUT-01), spikes, practice_kg.py (KG1 practice set)
   tests/                pytest; each test's docstring starts with its catalog ID (BE0-*)
 eval/                   SVC7  Python 3.12 + uv: gold set, kappa, eval runner (dev-time only)

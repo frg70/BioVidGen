@@ -1,6 +1,6 @@
 # ADR-0013: Free-form criba questions answered by the LLM (amends rule 7)
 
-Status: **Accepted** (2026-12-10, owner), as option C with the owner's change: the unit sent to the LLM is the set of graph nodes that answer the question, not a section. A node's section is one of its attributes. Not built yet: it needs OP5's provider adapters and OP5V, and spikes S1 and S5 set the budget.
+Status: **Accepted** (2026-12-10, owner), as option C with the owner's change: the unit sent to the LLM is the set of graph nodes that answer the question, not a section. A node's section is one of its attributes. The deterministic half (`backend/src/biovidgen/graph/qa.py`: evidence pack, prompt wrapper, answer checker; catalog `KGQ-*`) is built. The LLM call waits for OP5's provider adapters, and spikes S1 and S5 set the budget.
 
 ## Context
 ADR-0012 (accepted 2026-12-10, option A) answers 16 fixed questions from a deterministic paper graph. Students also ask open questions such as "¿por qué usaron Cox y no regresión logística?" or "¿qué variables ajustaron?". Rules cannot answer these; the user's LLM could.

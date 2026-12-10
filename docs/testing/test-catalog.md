@@ -507,6 +507,22 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-PERF-01 | PERF | build | p95 ≤ 200 ms on a 60 KB paper, landscape stubbed | PR |
 | KG1-PERF-02 | PERF | criba | p95 ≤ 50 ms with 200 papers stored | PR |
 
+### KGQ · Free-form criba questions, deterministic half (backend; ADR-0013, added 2026-12-10)
+The evidence pack, the prompt wrapper and the answer checker. The LLM call itself arrives with OP5; its request-snapshot and live injection rows belong to OP5-SEC-*.
+
+| ID | Type | Variant | Given → Expected | Gate |
+|---|---|---|---|---|
+| KGQ-UNIT-01 | UNIT | pack across sections | a question about a method → the pack holds that method's sentence and graph nodes from several sections, numbered S1… in paper order, one paper only | PR |
+| KGQ-UNIT-02 | UNIT | budget | a small budget → total size within it; only whole nodes dropped, lowest-ranked first; question-term matches kept before other nodes | PR |
+| KGQ-UNIT-03 | UNIT | check citations | an S claim whose quote is verbatim in the cited node → `paper` item with exact offsets; the quote only in another node, a near-quote, an unknown id or no quote → dropped; L → `landscape`; background → `background` | PR |
+| KGQ-UNIT-04 | UNIT | numbers | a paper claim stating a number its quote does not hold → dropped (OP5V numbers rule) | PR |
+| KGQ-UNIT-05 | UNIT | refusals | unbuilt paper → `NOT_BUILT`; empty or > 500-character question → `BAD_QUESTION`; output not matching the schema (extra keys, > 10 claims, bad cite) → `BAD_OUTPUT` | PR |
+| KGQ-PROP-01 | PROP | offsets | every pack node's offsets slice its section to its text; every checked quote slices its section to its text | PR |
+| KGQ-SEC-01 | SEC | data delimiters | node text and the question are wrapped in `<<…-{nonce}>>` with a fresh random nonce; text holding `<<END-` is escaped, so no delimiter can be forged | PR |
+| KGQ-SEC-02 | SEC | injected instruction | a node holding "Ignore previous instructions…" changes nothing the checker accepts: claims still need a verbatim quote from their cited node | PR |
+| KGQ-SEC-03 | SEC | no verdict | a claim rating the paper ("buen estudio", "reliable", "not retracted") → dropped (rules 6 and 10) | PR |
+| KGQ-CON-01 | CON | answer schema | `ANSWER_SCHEMA` is strict (no extra properties) and is what `check` accepts | PR |
+
 ### OP4 · Acquire & segment text (DETERMINISTIC)
 | ID | Type | Variant | Given → Expected | Gate |
 |---|---|---|---|---|

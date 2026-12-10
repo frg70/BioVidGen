@@ -72,7 +72,8 @@ Update this file at the end of every working session, in the same PR as the work
   - practice set (11 CC-BY papers, Europe PMC, kept outside the repo in `Documents/BioVidGen/practice-papers`): design 9/11 among items (8/11 first), n 8/11, gap or aim 9/11; landscape 11/11; build ~1 s (OpenAlex);
   - panel: Criba section asks on demand; a new paper is built from its OpenAlex abstract until OP4 sends full text; 176 unit, 32 e2e;
   - also fixed: licence gate read `(A OR B) AND C` as `A OR (B AND C)` (now a parser; tests added);
-  - not done: LLM free-form questions: ADR-0013 **accepted** 2026-12-10; the pack is graph nodes from one paper (each with its section), bounded only by the provider budget; rule 7 amended; built after OP5, OP5V, S1 and S5.
+  - KGQ (ADR-0013 deterministic half) in `graph/qa.py`: `pack` (one paper's graph nodes + question-term sentences, ranked, cut whole-node to the budget, numbered S1… in paper order; a sentence with several kinds is one node), `prompt` (nonce delimiters, `<<` escaped), `check` (S claims need a verbatim quote from the cited node via OP5V's matcher and no number the quote lacks; L and background labelled; verdicts dropped); 14 tests, catalog KGQ 10/10, mutation 96.8% (first run 61.9%);
+  - not done: the LLM call for free-form questions: ADR-0013 **accepted** 2026-12-10; the pack is graph nodes from one paper (each with its section), bounded only by the provider budget; rule 7 amended; built after OP5, OP5V, S1 and S5.
 - [ ] **Next:** OP4 Text (DOM only) → OP5 stub → OP13 Export.
 - [ ] VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel skeleton.
 - [ ] **P0 exit:**

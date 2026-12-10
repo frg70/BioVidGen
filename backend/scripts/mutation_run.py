@@ -50,8 +50,8 @@ UNITS = {
     "op12": Unit(Path("src/biovidgen/scholarly"), ("status.py",), ("tests/test_op12.py",), "not unit_21", 90.0),
     "kg1": Unit(
         Path("src/biovidgen/graph"),
-        ("extract.py", "landscape.py", "criba.py", "build.py"),
-        ("tests/test_kg1.py",),
+        ("extract.py", "landscape.py", "criba.py", "build.py", "qa.py"),
+        ("tests/test_kg1.py", "tests/test_kgq.py"),
         "not perf",
         80.0,
     ),

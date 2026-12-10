@@ -71,7 +71,7 @@ def test_units_point_at_real_code_and_tests() -> None:
     assert (op3.targets, op3.target) == (("openalex.py",), 80.0)
     assert mutation_run.UNITS["op5v"].target == 90.0
     kg1 = mutation_run.UNITS["kg1"]
-    assert (kg1.targets, kg1.target) == (("extract.py", "landscape.py", "criba.py", "build.py"), 80.0)
+    assert (kg1.targets, kg1.target) == (("extract.py", "landscape.py", "criba.py", "build.py", "qa.py"), 80.0)
     nightly = (backend.parent / ".github" / "workflows" / "nightly.yml").read_text("utf-8")
     assert all(name in nightly.split("unit: [", 1)[1].split("]", 1)[0] for name in mutation_run.UNITS)
 

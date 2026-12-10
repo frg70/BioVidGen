@@ -51,8 +51,17 @@ Gotchas:
 - 41 KG1 tests; backend total 1,938; catalog KG1 26/29 (the 3 open rows are the practice hypotheses, measured: design 9/11, sample size 8/11, gap or aim 9/11).
 - Timing: extraction ~100 ms, build p95 under 200 ms on a 60 KB paper with the landscape stubbed; criba p95 under 50 ms with 200 papers. Timing tests fail under heavy CPU load (see `memory.md`).
 - Panel: 4 extension tests (contract, egress, failures, e2e with a11y); `extension/fixtures/backend/criba-answers.json` is checked against the backend by KG1-CON-01.
-- Mutation: `uv run python scripts/mutation_run.py --unit kg1` (target 80%; `--file x.py` runs one file). **94.3%** (692/734; extract 267/303, landscape 88/89, criba 201/205, build 136/137), 2026-12-10.
+- Mutation: `uv run python scripts/mutation_run.py --unit kg1` (target 80%; `--file x.py` runs one file; qa.py joined 2026-12-10). **94.3%** (692/734; extract 267/303, landscape 88/89, criba 201/205, build 136/137), 2026-12-10.
   - First run 68.9% found real gaps: no test per section route, per cap, at the statement size bounds or per no-split word; the OpenAlex URLs, node kinds, paper body and log sizes were unchecked. Tests added.
   - It also found dead code, now removed: a 200-fact cap the per-kind caps never reach (58 at most), 500-id chunks (SQLite allows 32,766 parameters), the Spanish question texts (the panel uses `_locales`; KG1-PROP-02 now checks those), and two guards in MENTIONS that could never fire. MENTIONS now runs `find_quote` once per sentence: same answers, ~6x faster.
   - 42 survivors. Most are in `long_form` (Schwartz-Hearst index arithmetic: the tests cover the outcome on real abbreviations, not each step). Equivalent: `Literal` strings, `rstrip("sX")`, `range(3)` on a 4-level chain, `quote(safe="/X")`, the ms factor.
   - The runner printed survivors in cp1252 and crashed on the first non-Latin-1 one; stdout now replaces what it cannot encode.
+
+## KGQ: free-form questions, deterministic half (ADR-0013)
+Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py` (`KGQ-*`). No route yet: OP5 calls it.
+
+- `pack(db, doi, question, budget)`: every graph node of the paper that has a sentence, plus the MENTIONS sentences for each question word of 4+ letters. Ranked by question words matched, then kind (mention, design and method, author statements, rest), then paper order. Whole nodes are cut to `budget` characters, then numbered `S1…` in paper order; landscape (topic path, up to 20 cited works) comes last as `L1…`. `NOT_BUILT`, `BAD_QUESTION` (empty or over 500 characters).
+- `prompt(pack)`: instructions, then nodes and the question inside `<<PACK-n>>…<<END-n>>` and `<<QUESTION-n>>…<<END-n>>` with a fresh 16-hex nonce; `<<` inside data becomes `‹‹`.
+- `check(pack, raw)`: `ANSWER_SCHEMA` (strict, at most 10 claims), else `BAD_OUTPUT`. An `S` claim survives only if its quote (20+ characters, 4+ words, at most 400) is found by OP5V's matcher inside the cited node, and if every number in the claim is in that quote. `L` gives a landscape item, `background` a background item. A claim matching `VERDICT` is dropped.
+- Mutation (`--file qa.py`): 96.8% (121/125), 2026-12-10. First run 61.9% found untested prompt format, budget edges, cited-works cap and quote bounds, and a kind-rank table that added nothing (removed: graph nodes before plain mentions is enough). Survivors: `Literal` strings, the first instruction line, `openalexId or ""`. kg1 unit with qa.py: 813/859, 94.6%.
+- Spanish questions over English papers match few words, so the graph nodes carry most packs; the budget decides how many.

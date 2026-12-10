@@ -49,7 +49,7 @@ The domain logic is in the two subpackages.
   - `new_run_id()` and `is_run_id(value)`.
   - The constants `LOG_CAPACITY` (200) and `RUN_ID_PATTERN`.
 - Subpackages:
-  - `graph/`: KG1 paper knowledge graph and criba questions; `build.py` is the only writer of `kg_nodes` and `kg_edges` (runbook `docs/runbooks/kg1.md`).
+  - `graph/`: KG1 paper knowledge graph and criba questions; `build.py` is the only writer of `kg_nodes` and `kg_edges`; `qa.py` builds the ADR-0013 evidence pack and checks model answers, with no LLM call until OP5 (runbook `docs/runbooks/kg1.md`).
   - [scholarly](./scholarly/README.md): OP3 resolves article metadata from OpenAlex, and OP12 checks retraction and preprint status from OpenAlex and Crossref.
   - [summary](./summary/README.md): OP5V validates evidence verbatim, and is the only writer of `summaries`.
 
