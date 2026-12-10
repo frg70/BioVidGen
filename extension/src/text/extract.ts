@@ -37,13 +37,18 @@ function colour(value: string): Rgb | null {
 const WHITE: Rgb = [255, 255, 255];
 const FAINT = 0.1; // below this opacity or colour alpha, text counts as unreadable
 
-/** The alpha of a computed colour: 0 for `transparent`, the fourth component of `rgba()`, else 1. */
+/**
+ * The alpha of a computed colour: 0 for `transparent`, the alpha part of any colour function (`rgba(… , a)`,
+ * `oklch(… / a)`, `color(srgb … / a)`), else 1. ponytail: contrast is compared for rgb colours only; text in
+ * another colour space is checked for alpha but not against its background.
+ */
 function alpha(value: string): number {
   const v = value.trim().toLowerCase();
   if (v === 'transparent') return 0;
-  const a = /^rgba?\(.*[,/]\s*([\d.]+)(%?)\s*\)$/.exec(v);
-  if (!a || /^rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/.test(v)) return 1;
-  return parseFloat(a[1] ?? '1') / (a[2] ? 100 : 1);
+  const slash = /\/\s*([\d.]+)(%?)\s*\)$/.exec(v);
+  const comma = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)(%?)\s*\)$/.exec(v);
+  const a = slash ?? comma;
+  return a ? parseFloat(a[1] ?? '1') / (a[2] ? 100 : 1) : 1;
 }
 
 /** The computed properties the checks use, each read once: a read costs ~1.4 µs in Chromium (OP4-PERF-01). */
@@ -81,21 +86,31 @@ function look(s: CSSStyleDeclaration): Look {
 
 /**
  * Hidden by its own style or attributes: what a page can use to hide injected text (OP4-SEC-01). Fails closed:
- * any clip-path counts as hidden. `paper` is the background behind the element. ponytail: background images are
+ * any clip-path counts as hidden. `paper` is the background behind the element, `fade` the ancestors' opacity. ponytail: background images are
  * not seen; text drawn on one in the page's background colour is dropped.
  */
-function hiddenBy(el: Element, l: Look | undefined, paper: Rgb, ignoreDisplay: boolean, parse: (v: string) => Rgb | null): boolean {
+function hiddenBy(el: Element, l: Look | undefined, paper: Rgb, fade: number, ignoreDisplay: boolean, parse: (v: string) => Rgb | null): boolean {
   if (el.getAttribute('aria-hidden') === 'true') return true;
   if (!ignoreDisplay && el.hasAttribute('hidden')) return true;
   if (!l) return false;
   if (!ignoreDisplay && l.display === 'none') return true;
-  if (l.visibility === 'hidden' || l.visibility === 'collapse' || l.opacity < FAINT) return true;
+  // Opacity multiplies down the tree: 0.3 inside 0.3 is 0.09. `fade` is the ancestors' product.
+  if (l.visibility === 'hidden' || l.visibility === 'collapse' || fade * l.opacity < FAINT) return true;
   if (l.fontSize <= 1 || l.textIndent < -500) return true;
   if (l.clipPath && l.clipPath !== 'none') return true;
-  if (alpha(l.color) < FAINT) return true;
+  if (fade * l.opacity * alpha(l.color) < FAINT) return true;
   const ink = parse(l.color);
   const fill = parse(l.background) ?? paper;
   return ink !== null && ink.every((c, i) => Math.abs(c - (fill[i] ?? 0)) <= 8);
+}
+
+const TINY = 4; // px: a clipping box narrower or shorter than this shows no readable text
+const SHRUNK = 0.2; // a transform that draws a box at less than this share of its layout width hides its text
+
+/** A transformed box drawn far smaller than its layout size (`scale(0.01)`). */
+function scaledAway(el: Element, r: DOMRect): boolean {
+  const layout = (el as HTMLElement).offsetWidth;
+  return typeof layout === 'number' && layout > 0 && r.width / layout < SHRUNK;
 }
 
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -127,10 +142,10 @@ function placed(el: Element, l: Look | undefined, clip: Box | null): Box | null 
   if (moves) {
     if ((r.width > 0 || r.height > 0) && r.width <= 1 && r.height <= 1) return false;
     if (r.right + (view?.scrollX ?? 0) <= 0 || r.bottom + (view?.scrollY ?? 0) <= 0) return false;
-    if (transformed && empty) return false;
+    if (transformed && (empty || scaledAway(el, r))) return false;
     if (clip && (r.right <= clip.left || r.left >= clip.right || r.bottom <= clip.top || r.top >= clip.bottom)) return false;
   }
-  if (clips && empty) return false;
+  if (clips && (r.width < TINY || r.height < TINY)) return false; // a clipping box too small to show a line of text
   return clips ? meet(clip, r) : clip;
 }
 
@@ -182,7 +197,7 @@ interface Visitor<H> {
   text(data: string, parent: H): void;
   exit(handle: H): void;
 }
-type Item<H> = { node: Node; parent: H; where: Place; depth: number; paper: Rgb; clip: Box | null } | { done: H };
+type Item<H> = { node: Node; parent: H; where: Place; depth: number; paper: Rgb; fade: number; clip: Box | null } | { done: H };
 
 /**
  * Visits what is visible below `top`, in document order. With `checks` off (an inert copy, which has no styles or
@@ -197,20 +212,20 @@ function walk<H>(top: Node, root: H, visitor: Visitor<H>, checks: boolean): void
     for (const toggle of doc.querySelectorAll('[aria-expanded="false"][aria-controls]')) {
       const style = view?.getComputedStyle(toggle);
       const l = style ? look(style) : undefined;
-      const shown = !hiddenBy(toggle, l, backgroundOf(toggle.parentElement, parse), false, parse) && placed(toggle, l, null) !== false;
+      const shown = !hiddenBy(toggle, l, backgroundOf(toggle.parentElement, parse), 1, false, parse) && placed(toggle, l, null) !== false;
       if (shown) for (const id of (toggle.getAttribute('aria-controls') ?? '').split(/\s+/)) if (id) regions.add(id);
     }
   }
   const stack: Item<H>[] = [];
   const base = checks && top.nodeType === 1 ? backgroundOf(top as Element, parse) : WHITE;
-  pushChildren(top, (node) => stack.push({ node, parent: root, where: 'page', depth: 0, paper: base, clip: null }));
+  pushChildren(top, (node) => stack.push({ node, parent: root, where: 'page', depth: 0, paper: base, fade: 1, clip: null }));
   let count = 0;
   for (let item = stack.pop(); item && count < MAX_NODES; item = stack.pop()) {
     if ('done' in item) {
       visitor.exit(item.done);
       continue;
     }
-    const { node, parent, where, depth, paper, clip } = item;
+    const { node, parent, where, depth, paper, fade, clip } = item;
     count++;
     if (node.nodeType === 3) {
       visitor.text((node as Text).data, parent);
@@ -222,7 +237,7 @@ function walk<H>(top: Node, root: H, visitor: Visitor<H>, checks: boolean): void
     const place: Place = where === 'page' && el.id && regions.has(el.id) ? 'root' : where;
     const style = checks ? view?.getComputedStyle(el) : undefined;
     const l = style ? look(style) : undefined;
-    if (checks && hiddenBy(el, l, paper, place === 'root', parse)) continue;
+    if (checks && hiddenBy(el, l, paper, fade, place === 'root', parse)) continue;
     // Inside a collapsed region there is no layout to read: only its own styles count.
     const inner = checks && place === 'page' ? placed(el, l, clip) : clip;
     if (inner === false) continue;
@@ -234,7 +249,7 @@ function walk<H>(top: Node, root: H, visitor: Visitor<H>, checks: boolean): void
       // A closed <details> hides everything but its summary; that summary is the visible toggle.
       const toggle = child.nodeType === 1 && (child as Element).localName === 'summary';
       const next: Place = place !== 'page' ? 'inside' : closedDetails && !toggle ? 'root' : 'page';
-      stack.push({ node: child, parent: handle, where: next, depth: depth + 1, paper: fill, clip: inner });
+      stack.push({ node: child, parent: handle, where: next, depth: depth + 1, paper: fill, fade: fade * (l?.opacity ?? 1), clip: inner });
     });
   }
 }

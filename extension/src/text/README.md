@@ -19,9 +19,10 @@ Under `MODULE_DEPS` this module may import only `core` and `contracts`.
 ## Invariants
 
 - Visible only (OP4-SEC-01, OP4-PROP-02):
-  - the element's own style: display, visibility, opacity or text alpha below 0.1, font size ≤ 1 px, `text-indent` below −500 px, any `clip-path`, text in its background colour, `hidden`, `aria-hidden`;
+  - the element's own style: display, visibility, opacity times the ancestors' opacity times text alpha below 0.1 (alpha read from any colour syntax), font size ≤ 1 px, `text-indent` below −500 px, any `clip-path`, rgb text in its background colour, `hidden`, `aria-hidden`;
   - `checkVisibility()`;
-  - layout, for positioned, transformed or clipping elements only: 1-pixel boxes, `clip: rect()`, off-screen boxes, zero-area clipping or scaled-to-nothing boxes, and moved boxes outside their clipping ancestor.
+  - layout, for positioned, transformed or clipping elements only: 1-pixel boxes, `clip: rect()`, off-screen boxes, clipping boxes under 4 px, boxes scaled below 0.2 of their layout width, and moved boxes outside their clipping ancestor.
+  - Not caught (noted in code): contrast of text in non-rgb colour spaces; static text pushed out of a clipping ancestor by negative margins.
 - Kept even though collapsed: a closed `<details>` and a region named by a visible `aria-expanded="false"` toggle. Their content is still checked for its own hiding (OP4-UNIT-08).
 - Open shadow roots and slots are read as rendered; closed roots cannot be (OP4-UNIT-10).
 - Never extracted: `script`, `style`, `noscript`, `template`, `iframe`, `object`, `embed`, `svg`, `canvas`, media, form controls, `nav` and `role="navigation"` (OP4-SEC-02).

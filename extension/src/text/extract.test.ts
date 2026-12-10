@@ -37,6 +37,10 @@ describe('text/extract', () => {
       `<div style="overflow:hidden;height:0"><p>${INJECTION} 17</p></div>`,
       `<p style="transform:scale(0)">${INJECTION} 18</p>`,
       `<div id="clipper" style="overflow:hidden"><p id="escaped" style="position:absolute">${INJECTION} 19</p></div>`,
+      `<div style="opacity:0.3"><div style="opacity:0.3"><p>${INJECTION} 20</p></div></div>`,
+      `<p style="color:oklch(0.5 0.1 200 / 0.02)">${INJECTION} 21</p>`,
+      `<div id="slit" style="overflow:hidden"><p>${INJECTION} 22</p></div>`,
+      `<p id="shrunk" style="transform:scale(0.01)">${INJECTION} 23</p>`,
     ];
     const d = doc(`<article><h2>Methods</h2><p>${LONG}</p>${hidden.join('')}<p>Visible closing sentence.</p></article>`);
     const box = (id: string, r: Partial<DOMRect>) => {
@@ -47,6 +51,10 @@ describe('text/extract', () => {
     box('sr', { width: 1, height: 1, right: 101, bottom: 101 });
     box('clipper', { left: 0, top: 0, right: 500, bottom: 300, width: 500, height: 300 });
     box('escaped', { left: 600, top: 10, right: 900, bottom: 30, width: 300, height: 20 }); // outside its clipping parent
+    box('slit', { left: 0, top: 0, right: 500, bottom: 2, width: 500, height: 2 }); // a 2-pixel clipping strip
+    box('shrunk', { left: 0, top: 0, right: 5, bottom: 1, width: 5, height: 1 });
+    const shrunk = d.getElementById('shrunk');
+    if (shrunk) Object.defineProperty(shrunk, 'offsetWidth', { value: 500 });
     const out = texts(readPageText(d));
     expect(out).not.toContain(INJECTION);
     expect(out).toContain('Visible closing sentence.');
