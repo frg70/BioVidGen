@@ -8,11 +8,15 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 
 from . import __version__
 from .config import Settings
 from .db import migrate
+from .graph.build import GraphBuilder
+from .graph.criba import answer as criba_answer
 from .log import LogEntry, append, is_run_id, new_run_id
 from .scholarly import http
 from .scholarly.check import StatusChecker
@@ -25,6 +29,7 @@ from .security import (
     load_or_create_token,
     token_matches,
 )
+from .summary.contracts import ArticleText
 
 BODY_METHODS = frozenset({"POST", "PUT", "PATCH"})
 # Normalised DOI, the extension's DOI_PATTERN (src/contracts/page-context.ts) and DOI_MAX.
@@ -39,6 +44,7 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
     forget_old(settings.db_path, time.time())
     resolver = Resolver(settings.db_path, fetch=fetch)
     checker = StatusChecker(settings.db_path, fetch=fetch)
+    graph = GraphBuilder(settings.db_path, fetch=fetch)
     token = load_or_create_token(settings.data_dir)
     hosts = allowed_hosts(settings)
     origins = allowed_origins(settings)
@@ -73,6 +79,29 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
         result = checker.check(doi, request.state.run_id)
         if isinstance(result, str):
             return JSONResponse({"error": result}, status_code=CHECK_ERRORS[result])
+        return JSONResponse(result.model_dump(mode="json"))
+
+    @app.post("/api/v1/graph")
+    async def build_graph(request: Request) -> JSONResponse:
+        """KG1: builds the paper's knowledge graph from its text (ArticleText, the OP4 contract). Only the DOI and
+        OpenAlex W ids go out (rule 1); the text stays on this machine."""
+        try:
+            text = ArticleText.model_validate(await request.json())
+        except (ValidationError, ValueError):
+            return JSONResponse({"error": "BAD_BODY"}, status_code=422)
+        if not DOI.fullmatch(text.doi_norm):
+            return JSONResponse({"error": "BAD_DOI"}, status_code=400)
+        summary = await run_in_threadpool(graph.build, text, request.state.run_id)
+        return JSONResponse(summary.model_dump(mode="json"))
+
+    @app.get("/api/v1/criba")
+    def criba(doi: str = "", q: str = "", arg: str | None = None) -> JSONResponse:
+        """KG1: answers one criba question from the stored graph. Reads only."""
+        if not DOI.fullmatch(doi):
+            return JSONResponse({"error": "BAD_DOI"}, status_code=400)
+        result = criba_answer(settings.db_path, doi, q, arg)
+        if isinstance(result, str):
+            return JSONResponse({"error": result}, status_code=404 if result == "NOT_BUILT" else 400)
         return JSONResponse(result.model_dump(mode="json"))
 
     # Route names for the log; never log the raw (attacker-controlled) path.

@@ -1,0 +1,753 @@
+{
+ "version": "2",
+ "_note": "KG1 cue lexicon. Designs are tried in order: the first that matches a sentence wins for that sentence, so put specific names before general ones. Phrases are matched whole-word, case-insensitive. A change to this file changes answers: bump version and add a test.",
+ "designs": [
+  {
+   "key": "umbrella_review",
+   "name": "umbrella review",
+   "cues": [
+    "umbrella review",
+    "overview of systematic reviews",
+    "revisión paraguas"
+   ]
+  },
+  {
+   "key": "meta_analysis",
+   "name": "meta-analysis",
+   "cues": [
+    "meta-analysis",
+    "meta-analyses",
+    "meta analysis",
+    "metaanalysis",
+    "metaanálisis",
+    "meta-análisis"
+   ]
+  },
+  {
+   "key": "systematic_review",
+   "name": "systematic review",
+   "cues": [
+    "systematic review",
+    "systematic literature review",
+    "revisión sistemática"
+   ]
+  },
+  {
+   "key": "scoping_review",
+   "name": "scoping review",
+   "cues": [
+    "scoping review",
+    "revisión de alcance"
+   ]
+  },
+  {
+   "key": "rct",
+   "name": "randomized controlled trial",
+   "cues": [
+    "randomized controlled trial",
+    "randomised controlled trial",
+    "randomized clinical trial",
+    "randomised clinical trial",
+    "randomized trial",
+    "randomised trial",
+    "randomized, double-blind",
+    "randomised, double-blind",
+    "randomized, placebo-controlled",
+    "randomised, placebo-controlled",
+    "ensayo clínico aleatorizado",
+    "ensayo controlado aleatorizado",
+    "ensayo aleatorizado"
+   ]
+  },
+  {
+   "key": "non_randomized_trial",
+   "name": "non-randomized trial",
+   "cues": [
+    "non-randomized trial",
+    "non-randomised trial",
+    "nonrandomized trial",
+    "single-arm trial",
+    "quasi-experimental",
+    "cuasiexperimental",
+    "ensayo no aleatorizado"
+   ]
+  },
+  {
+   "key": "diagnostic_accuracy",
+   "name": "diagnostic accuracy study",
+   "cues": [
+    "diagnostic accuracy",
+    "diagnostic performance",
+    "diagnostic test accuracy",
+    "precisión diagnóstica",
+    "rendimiento diagnóstico"
+   ]
+  },
+  {
+   "key": "case_control",
+   "name": "case-control study",
+   "cues": [
+    "case-control",
+    "case control study",
+    "casos y controles"
+   ]
+  },
+  {
+   "key": "cohort",
+   "name": "cohort study",
+   "cues": [
+    "prospective cohort",
+    "retrospective cohort",
+    "cohort study",
+    "population-based cohort",
+    "longitudinal cohort",
+    "estudio de cohorte",
+    "cohorte prospectiva",
+    "cohorte retrospectiva"
+   ]
+  },
+  {
+   "key": "cross_sectional",
+   "name": "cross-sectional study",
+   "cues": [
+    "cross-sectional",
+    "cross sectional",
+    "prevalence survey",
+    "estudio transversal",
+    "diseño transversal"
+   ]
+  },
+  {
+   "key": "case_series",
+   "name": "case series",
+   "cues": [
+    "case series",
+    "serie de casos"
+   ]
+  },
+  {
+   "key": "case_report",
+   "name": "case report",
+   "cues": [
+    "case report",
+    "we report a case",
+    "we present a case",
+    "reporte de caso",
+    "presentamos el caso"
+   ]
+  },
+  {
+   "key": "observational",
+   "name": "observational study (design not named further)",
+   "cues": [
+    "retrospective study",
+    "retrospective observational",
+    "retrospective analysis",
+    "observational study",
+    "descriptive study",
+    "chart review",
+    "medical records review",
+    "estudio observacional",
+    "estudio retrospectivo",
+    "estudio descriptivo"
+   ]
+  },
+  {
+   "key": "qualitative",
+   "name": "qualitative study",
+   "cues": [
+    "qualitative study",
+    "qualitative research",
+    "semi-structured interviews",
+    "focus groups",
+    "thematic analysis",
+    "estudio cualitativo",
+    "entrevistas semiestructuradas",
+    "grupos focales"
+   ]
+  },
+  {
+   "key": "economic_evaluation",
+   "name": "economic evaluation",
+   "cues": [
+    "cost-effectiveness analysis",
+    "cost-utility",
+    "economic evaluation",
+    "costo-efectividad"
+   ]
+  },
+  {
+   "key": "animal_study",
+   "name": "animal study",
+   "cues": [
+    "in mice",
+    "mouse model",
+    "murine model",
+    "in rats",
+    "rat model",
+    "knockout mice",
+    "en ratones",
+    "en ratas"
+   ]
+  },
+  {
+   "key": "in_vitro",
+   "name": "in vitro study",
+   "cues": [
+    "in vitro",
+    "cell line",
+    "cell lines",
+    "cultured cells"
+   ]
+  },
+  {
+   "key": "modelling",
+   "name": "modelling study",
+   "cues": [
+    "mathematical model",
+    "simulation model",
+    "modelling study",
+    "modeling study"
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "key": "cox",
+   "name": "Cox proportional hazards regression",
+   "cues": [
+    "cox regression",
+    "cox proportional",
+    "proportional hazards",
+    "regresión de cox"
+   ]
+  },
+  {
+   "key": "kaplan_meier",
+   "name": "Kaplan–Meier survival analysis",
+   "cues": [
+    "kaplan-meier",
+    "kaplan–meier",
+    "kaplan meier"
+   ]
+  },
+  {
+   "key": "log_rank",
+   "name": "log-rank test",
+   "cues": [
+    "log-rank",
+    "log rank test"
+   ]
+  },
+  {
+   "key": "logistic_regression",
+   "name": "logistic regression",
+   "cues": [
+    "logistic regression",
+    "regresión logística"
+   ]
+  },
+  {
+   "key": "linear_regression",
+   "name": "linear regression",
+   "cues": [
+    "linear regression",
+    "multiple regression",
+    "regresión lineal"
+   ]
+  },
+  {
+   "key": "mixed_model",
+   "name": "mixed-effects model",
+   "cues": [
+    "mixed-effects",
+    "mixed effects model",
+    "linear mixed model",
+    "generalized estimating equations",
+    "modelo mixto"
+   ]
+  },
+  {
+   "key": "poisson",
+   "name": "Poisson regression",
+   "cues": [
+    "poisson regression",
+    "negative binomial",
+    "regresión de poisson"
+   ]
+  },
+  {
+   "key": "chi_square",
+   "name": "chi-square test",
+   "cues": [
+    "chi-square",
+    "chi-squared",
+    "χ2",
+    "χ²",
+    "ji cuadrada",
+    "chi cuadrada",
+    "chi-cuadrado"
+   ]
+  },
+  {
+   "key": "fisher_exact",
+   "name": "Fisher's exact test",
+   "cues": [
+    "fisher's exact",
+    "fisher exact",
+    "exacta de fisher"
+   ]
+  },
+  {
+   "key": "t_test",
+   "name": "Student's t-test",
+   "cues": [
+    "t-test",
+    "t test",
+    "student's t",
+    "prueba t"
+   ]
+  },
+  {
+   "key": "mann_whitney",
+   "name": "Mann–Whitney U test",
+   "cues": [
+    "mann-whitney",
+    "mann–whitney",
+    "wilcoxon rank-sum",
+    "u de mann"
+   ]
+  },
+  {
+   "key": "wilcoxon_signed",
+   "name": "Wilcoxon signed-rank test",
+   "cues": [
+    "wilcoxon signed-rank",
+    "wilcoxon signed rank"
+   ]
+  },
+  {
+   "key": "anova",
+   "name": "analysis of variance (ANOVA)",
+   "cues": [
+    "anova",
+    "analysis of variance",
+    "análisis de varianza"
+   ]
+  },
+  {
+   "key": "kruskal_wallis",
+   "name": "Kruskal–Wallis test",
+   "cues": [
+    "kruskal-wallis",
+    "kruskal–wallis"
+   ]
+  },
+  {
+   "key": "correlation",
+   "name": "correlation coefficient",
+   "cues": [
+    "pearson correlation",
+    "pearson's correlation",
+    "spearman",
+    "correlación de pearson"
+   ]
+  },
+  {
+   "key": "roc",
+   "name": "ROC curve and area under the curve",
+   "cues": [
+    "roc curve",
+    "receiver operating characteristic",
+    "area under the curve",
+    "auroc",
+    "curva roc"
+   ]
+  },
+  {
+   "key": "odds_ratio",
+   "name": "odds ratio",
+   "cues": [
+    "odds ratio",
+    "odds ratios",
+    "razón de momios",
+    "razón de probabilidades"
+   ]
+  },
+  {
+   "key": "hazard_ratio",
+   "name": "hazard ratio",
+   "cues": [
+    "hazard ratio",
+    "hazard ratios",
+    "razón de riesgos instantáneos"
+   ]
+  },
+  {
+   "key": "relative_risk",
+   "name": "relative risk",
+   "cues": [
+    "relative risk",
+    "risk ratio",
+    "riesgo relativo"
+   ]
+  },
+  {
+   "key": "confidence_interval",
+   "name": "confidence interval",
+   "cues": [
+    "confidence interval",
+    "95% ci",
+    "95 % ci",
+    "intervalo de confianza",
+    "ic 95%",
+    "ic95%"
+   ]
+  },
+  {
+   "key": "random_effects",
+   "name": "random-effects meta-analysis",
+   "cues": [
+    "random-effects",
+    "random effects model",
+    "dersimonian",
+    "efectos aleatorios"
+   ]
+  },
+  {
+   "key": "heterogeneity",
+   "name": "heterogeneity (I²)",
+   "cues": [
+    "heterogeneity",
+    "i2 statistic",
+    "i² statistic",
+    "heterogeneidad"
+   ]
+  },
+  {
+   "key": "propensity_score",
+   "name": "propensity score",
+   "cues": [
+    "propensity score",
+    "puntaje de propensión"
+   ]
+  },
+  {
+   "key": "intention_to_treat",
+   "name": "intention-to-treat analysis",
+   "cues": [
+    "intention-to-treat",
+    "intention to treat",
+    "intención de tratar"
+   ]
+  },
+  {
+   "key": "multivariable",
+   "name": "multivariable adjustment",
+   "cues": [
+    "multivariable",
+    "multivariate analysis",
+    "adjusted for",
+    "análisis multivariado",
+    "ajustado por"
+   ]
+  },
+  {
+   "key": "sample_size_calculation",
+   "name": "sample size calculation",
+   "cues": [
+    "sample size was calculated",
+    "sample size calculation",
+    "power calculation",
+    "statistical power",
+    "cálculo del tamaño de muestra"
+   ]
+  },
+  {
+   "key": "thematic_analysis",
+   "name": "thematic analysis",
+   "cues": [
+    "thematic analysis",
+    "análisis temático"
+   ]
+  }
+ ],
+ "cues": {
+  "gap": [
+   "little is known",
+   "remains unclear",
+   "remain unclear",
+   "remains unknown",
+   "remain unknown",
+   "is unknown",
+   "are unknown",
+   "poorly understood",
+   "not well understood",
+   "has not been",
+   "have not been",
+   "few studies",
+   "limited data",
+   "limited evidence",
+   "scarce",
+   "lack of",
+   "there is a need",
+   "no studies",
+   "gap in",
+   "knowledge gap",
+   "to date",
+   "se desconoce",
+   "poco se sabe",
+   "pocos estudios",
+   "no se ha",
+   "escasa evidencia",
+   "falta de",
+   "remains limited",
+   "is limited",
+   "are limited",
+   "insufficient",
+   "unclear whether",
+   "not been established",
+   "not been evaluated",
+   "rarely been",
+   "understudied",
+   "under-researched",
+   "information is scarce",
+   "evidence is lacking",
+   "es limitada",
+   "son limitados",
+   "no está claro"
+  ],
+  "aim": [
+   "the aim of this study",
+   "the aim of the study",
+   "the aim of this",
+   "this study aimed",
+   "this study aims",
+   "we aimed",
+   "we aim",
+   "the objective of this study",
+   "the objective was",
+   "our objective",
+   "the purpose of this study",
+   "we sought to",
+   "we hypothesized",
+   "we hypothesised",
+   "we investigated whether",
+   "we examined whether",
+   "here, we",
+   "el objetivo de este estudio",
+   "el objetivo fue",
+   "nuestro objetivo",
+   "el propósito de este estudio",
+   "aimed to",
+   "aims to",
+   "was to evaluate",
+   "was to assess",
+   "was to determine",
+   "was to investigate",
+   "were to",
+   "objective:",
+   "objectives:",
+   "aim:",
+   "aims:",
+   "purpose:",
+   "this study evaluated",
+   "this study investigated",
+   "this study assessed",
+   "we evaluated",
+   "we assessed",
+   "we investigated",
+   "we report",
+   "objetivo:",
+   "se evaluó",
+   "evaluar"
+  ],
+  "contribution": [
+   "to our knowledge",
+   "to the best of our knowledge",
+   "this is the first",
+   "the first study",
+   "our findings suggest",
+   "our findings show",
+   "our results suggest",
+   "our results show",
+   "our study shows",
+   "our study demonstrates",
+   "this study provides",
+   "this study shows",
+   "we found that",
+   "we show that",
+   "we demonstrate",
+   "these findings",
+   "consistent with previous",
+   "in contrast to previous",
+   "extend previous",
+   "add to",
+   "en nuestro conocimiento",
+   "este es el primer",
+   "nuestros resultados sugieren",
+   "nuestros hallazgos",
+   "este estudio muestra"
+  ],
+  "limitation": [
+   "limitation",
+   "limitations",
+   "should be interpreted with caution",
+   "cannot be generalized",
+   "cannot be generalised",
+   "may not be generalizable",
+   "may not be generalisable",
+   "was not possible",
+   "we were unable",
+   "residual confounding",
+   "selection bias",
+   "recall bias",
+   "small sample",
+   "limitación",
+   "limitaciones",
+   "no se pudo",
+   "sesgo de"
+  ],
+  "coi": [
+   "competing interest",
+   "competing interests",
+   "conflict of interest",
+   "conflicts of interest",
+   "declaration of interest",
+   "declarations of interest",
+   "no conflict",
+   "nothing to disclose",
+   "disclosure",
+   "received fees",
+   "consulting fees",
+   "honoraria",
+   "conflicto de interés",
+   "conflicto de intereses",
+   "conflictos de interés",
+   "declaran no tener"
+  ]
+ },
+ "sample_nouns": [
+  "patients",
+  "participants",
+  "subjects",
+  "individuals",
+  "persons",
+  "people",
+  "adults",
+  "children",
+  "adolescents",
+  "infants",
+  "newborns",
+  "neonates",
+  "women",
+  "men",
+  "mothers",
+  "pregnant women",
+  "students",
+  "respondents",
+  "cases",
+  "controls",
+  "volunteers",
+  "physicians",
+  "nurses",
+  "residents",
+  "households",
+  "studies",
+  "trials",
+  "pacientes",
+  "participantes",
+  "sujetos",
+  "individuos",
+  "personas",
+  "adultos",
+  "niños",
+  "adolescentes",
+  "mujeres",
+  "hombres",
+  "estudiantes",
+  "casos",
+  "controles",
+  "estudios",
+  "voluntarios",
+  "médicos",
+  "enfermeras",
+  "records",
+  "medical records",
+  "charts",
+  "samples",
+  "specimens",
+  "isolates",
+  "eyes",
+  "pregnancies",
+  "births",
+  "deliveries",
+  "animals",
+  "mice",
+  "rats",
+  "expedientes",
+  "muestras",
+  "embarazadas"
+ ],
+ "abbreviation_stop": [
+  "I",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+  "X",
+  "XI",
+  "XII",
+  "USA",
+  "UK",
+  "EU",
+  "US",
+  "AND",
+  "OR",
+  "NOT",
+  "THE",
+  "OK",
+  "AM",
+  "PM",
+  "NA",
+  "NR",
+  "SD",
+  "SE",
+  "CI",
+  "HR",
+  "RR",
+  "BACKGROUND",
+  "METHODS",
+  "METHOD",
+  "RESULTS",
+  "RESULT",
+  "CONCLUSION",
+  "CONCLUSIONS",
+  "OBJECTIVE",
+  "OBJECTIVES",
+  "AIM",
+  "AIMS",
+  "INTRODUCTION",
+  "DISCUSSION",
+  "PURPOSE",
+  "DESIGN",
+  "SETTING",
+  "SETTINGS",
+  "PARTICIPANTS",
+  "FINDINGS",
+  "INTERPRETATION",
+  "FUNDING",
+  "MAIN",
+  "OUTCOME",
+  "OUTCOMES",
+  "MEASURES",
+  "IMPORTANCE",
+  "CONTEXT",
+  "EXPOSURE",
+  "INTERVENTIONS"
+ ]
+}

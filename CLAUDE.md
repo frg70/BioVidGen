@@ -27,7 +27,7 @@ Read the relevant source before changing behaviour.
 | How each unit is built (test-first plans) | `docs/impl-plans/` (its README holds spec deltas D1–D37) |
 | Every test that must pass | `docs/testing/test-catalog.md` |
 | Entities, operations, metrics, hypotheses | `docs/discovery/discovery-process-map.md`, `docs/discovery/spec.yaml` |
-| Decisions | `docs/adr/` (0001 and 0002 superseded, 0005 withdrawn, 0010 amends 0006; 0011 page access for OP1) |
+| Decisions | `docs/adr/` (0001 and 0002 superseded, 0005 withdrawn, 0010 amends 0006; 0011 page access for OP1; 0012 paper knowledge graph, Proposed) |
 | Dependency licences, prices, limits | `docs/process-design/dependency-register.md` |
 
 When documents conflict, this is the precedence order. Report the conflict; do not pick silently.
@@ -59,7 +59,8 @@ backend/                BE0   Python 3.12 + uv + FastAPI + SQLite, 127.0.0.1 onl
   src/biovidgen/        config, security (token, Origin/Host, CORS, body limit), db, log, app
   src/biovidgen/summary/  OP5V: contracts, normaliser, evidence, validate (ADR-0010 step 2)
   src/biovidgen/scholarly/  OP3: http (stdlib, allowlist), openalex, resolve (cache, sole writer of articles); OP12: status (decide), check (sole writer of status_checks)
-  scripts/              licence_gate.py (rule 8), mutation_run.py (OP5V-MUT-01)
+  src/biovidgen/graph/    KG1 (ADR-0012): extract + lexicon.json (rules), landscape (OpenAlex ids only), build (sole writer of kg_nodes/kg_edges), criba (questions)
+  scripts/              licence_gate.py (rule 8), mutation_run.py (OP5V-MUT-01), spikes, practice_kg.py (KG1 practice set)
   tests/                pytest; each test's docstring starts with its catalog ID (BE0-*)
 eval/                   SVC7  Python 3.12 + uv: gold set, kappa, eval runner (dev-time only)
 docs/runbooks/          one section per unit (Definition of Done)
@@ -87,7 +88,8 @@ Run from `extension/` (created by the SVC0 scaffold, 2026-11-05). Keep this tabl
 | Eval tool | `cd eval && uv sync && uv run pytest` (not created yet: SVC7) |
 | Backend: install / test | `cd backend && uv sync --locked` · `uv run pytest` · one test: `uv run pytest -k be0_sec_04` |
 | Backend: lint / format / licences | `uv run ruff check .` · `uv run ruff format --check .` · `uv run python scripts/licence_gate.py` |
-| Backend: mutation run (minutes; on temporary copies) | `uv run python scripts/mutation_run.py --unit op5v` (or `op3`) |
+| Backend: mutation run (minutes; on temporary copies) | `uv run python scripts/mutation_run.py --unit op5v` (or `op3`, `op12`) |
+| Backend: KG1 practice set (live network, output outside the repo) | `uv run python scripts/practice_kg.py fetch <dir>` then `… run <dir>` |
 | Backend: slow tests (nightly in CI) | `uv run pytest -m nightly` (`.github/workflows/nightly.yml` also runs both mutation units) |
 | Backend: run locally | `uv run biovidgen` (env: `BIOVIDGEN_DATA_DIR`, `BIOVIDGEN_PORT` default 8765, `BIOVIDGEN_EXTENSION_IDS` comma-separated). The pairing token is in `<data dir>/token` |
 

@@ -48,6 +48,23 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX status_checks_doi ON status_checks(doi, checked_at);
     """,
+    """
+    CREATE TABLE kg_nodes (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      label TEXT NOT NULL,
+      body TEXT NOT NULL
+    );
+    CREATE TABLE kg_edges (
+      paper TEXT NOT NULL,
+      src TEXT NOT NULL,
+      rel TEXT NOT NULL,
+      dst TEXT NOT NULL,
+      body TEXT NOT NULL,
+      PRIMARY KEY (paper, src, rel, dst)
+    );
+    CREATE INDEX kg_edges_dst ON kg_edges(dst, rel);
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

@@ -1,12 +1,12 @@
 # BioVidGen — Project memory
 
-Last updated: 2026-12-05.
+Last updated: 2026-12-10.
 
 Update this file at the end of every working session, in the same PR as the work. Keep it short: state, numbers and facts belong here; explanations go in `reasoning.md` or the docs.
 
 ## Status
 - **Phase:** P0 (spikes + walking skeleton), **in progress**. Architecture changed 2026-11-05 (ADR-0010): Chrome extension (thin client) + local web app, both served by one Python backend on 127.0.0.1.
-- **Branches:** [PR #2](https://github.com/frg70/BioVidGen/pull/2) `feat/op5v-python-port` (whole chain from `docs/pipeline-v3`, review by commit) → [PR #3](https://github.com/frg70/BioVidGen/pull/3) `feat/be1-extension-client` (based on #2; retarget to `main` once #2 merges) → `feat/op3-resolve-metadata` (local) → `feat/op12-check-status` (local). CI green on #2 and #3. The agent may not merge: the owner merges.
+- **Branches:** [PR #2](https://github.com/frg70/BioVidGen/pull/2) `feat/op5v-python-port` (whole chain from `docs/pipeline-v3`, review by commit) → [PR #3](https://github.com/frg70/BioVidGen/pull/3) `feat/be1-extension-client` (based on #2; retarget to `main` once #2 merges) → `feat/op3-resolve-metadata` (local) → `feat/op12-check-status` (local) → `feat/kg1-paper-graph` (local). CI green on #2 and #3. The agent may not merge: the owner merges.
 - `app/` (v1 notes) deleted with owner approval, 2026-11-06. Its user flow is recorded in `docs/process-design/process-map.md`.
 - **Docs pipeline: complete.**
   - Discovery: `docs/discovery/`
@@ -63,6 +63,13 @@ Update this file at the end of every working session, in the same PR as the work
   - live: 7 DOIs classified right (retraction, notice, EoC, clean, preprint, withdrawn, Genome Research); check p50 0.52 s, max 1.68 s;
   - mutation 98.6% (target 90%); first run 80% and second 95.7% found real gaps (another-DOI Crossref answers, untyped notices, sort keys), tests added, code unchanged. 2 equivalent survivors;
   - found and fixed a shared cost: a new TLS context per fetch cost ~0.6 s on Windows (OP3 too); one per process now.
+- [x] **KG1 paper knowledge graph and criba questions** on `feat/kg1-paper-graph`, in the backend (`graph/`; ADR-0012 **Proposed**, option A built for the owner to judge; delta D39 proposed):
+  - owner's request 2026-12-10: one graph that joins the Criba fields (v1 `ScreeningReport`) and the Mapa citation graph (v1 OP7); "criba" = asking questions over it; know what a paper contributes and what it assumes;
+  - rules + `lexicon.json` cues (en, es) pull design, n candidates, methods, conflict of interest, the authors' gap/aim/contribution/limitation sentences and abbreviations, each with its sentence; OpenAlex by IDs only adds topic path, cited, related and citing works; 16 fixed questions; CONNECTIONS joins papers built on this machine;
+  - `POST /api/v1/graph` (ArticleText), `GET /api/v1/criba`; migration 5 (`kg_nodes`, `kg_edges`; only `graph/build.py` writes);
+  - 27 KG1 tests, 1,923 backend; catalog KG1 26/29 (open: practice HYP rows, measured);
+  - practice set (11 CC-BY papers, Europe PMC, kept outside the repo in `Documents/BioVidGen/practice-papers`): design 9/11 among items (8/11 first), n 8/11, gap or aim 9/11; landscape 11/11; build ~1 s (OpenAlex);
+  - not done: LLM free-form questions (option B changes rule 7: owner), panel view (needs OP4), mutation unit for `graph/`, Zod mirror.
 - [ ] **Next:** OP4 Text (DOM only) → OP5 stub → OP13 Export.
 - [ ] VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel skeleton.
 - [ ] **P0 exit:**
@@ -146,6 +153,7 @@ Format: fact (date, source).
 | 0009 | Proposed (pending S6) | Build OP12 ourselves; Citicious as reference only. |
 | 0011 | **Accepted** 2026-11-05 | Paper detection reads only a fixed list of 14 publishers. On-click access failed its Chrome test and is out. |
 | 0010 | **Accepted** 2026-11-05 | One local Python backend (FastAPI + SQLite, 127.0.0.1) shared by the extension (thin client) and a local web app. Amends 0006. |
+| 0012 | **Proposed** 2026-12-10 | Paper knowledge graph (Mapa + Criba): rules + OpenAlex ids, fixed questions (A, built on a branch); LLM free-form questions (B) need a rule 7 change: owner decides. |
 | 0001, 0002 | Superseded by 0006 | |
 | 0005 | Withdrawn | |
 
@@ -214,9 +222,13 @@ Append as you find them, one line each, with the date.
 - 2026-12-05: Vitest from Git Bash fails with "Vitest failed to find the runner" because the cwd drive letter is lower case (`c:`). Run it from PowerShell (`C:`).
 - 2026-12-05: Crossref `sample=` under prefix 10.1101 returns at most 34 preprints (see verified facts); the spike's 34 was this, not chance.
 - 2026-12-05: Chrome i18n message names allow only `[A-Za-z0-9_@]`: no hyphens.
+- 2026-12-10: JATS section titles are often numbered ("2. Materials and Methods"); matching titles by prefix dropped whole sections until the number was stripped. OP4 will meet the same.
+- 2026-12-10: Europe PMC REST search answers 500 or times out on some queries (`resultType=core` with `sort` timed out at 30 s); `lite` without sort works.
+- 2026-12-10: Regex alternations with `(?<!\w)` and no literal prefix are tried at every position: 50 cue patterns over a 60 KB paper took 0.7 s. A substring pre-check on each cue's longest word took it to ~25 ms.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
+- 2026-12-10: Owner asked for a graph that shows what a paper contributes and what it assumes, with criba = questions over it, then set the goal "finish the complete implementation". Found the fields in the v1 process map (Criba `ScreeningReport`, Mapa `CitationGraph`). ADR-0012 (Proposed), plan, catalog rows, D39. Built KG1 test-first (red: collection error → green). Practice run on 11 CC-BY papers found 4 real causes of misses (numbered headings, en dash, headings as statements, n order); fixed with tests. LLM free-form Q&A left for the owner (rule 7).
 - 2026-12-05: OP12 panel path. Owner decided the four `[decide]` items (D38). Built test-first in the backend (red: collection error → 43 green), then the panel chip. First mutation run 80% found untested `date-parts`, `partial_retraction`, withdrawal cancelled by reinstatement, same-day ordering, caps; tests added, code unchanged. KPI-04 sample showed Crossref's openRxiv move.
 - 2026-11-07: Merge of PR #2 refused to the agent (needs the owner). PR #3 opened for BE1, CI green. OP3 spike: H1 and H3 pass, H2 fails; owner approved OpenAlex only (D36). OP3 built test-first in the backend, then the panel header.
 - 2026-11-06 (h): Owner approved deleting `app/`, the PR and step 3. PR #2 opened; first CI run failed on Linux locale, fixed, green. BE1 built test-first; real-browser check caught nothing, but self-review found 2 keyboard bugs (tests first).
