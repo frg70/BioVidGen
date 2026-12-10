@@ -41,6 +41,8 @@ describe('text/extract', () => {
       `<p style="color:oklch(0.5 0.1 200 / 0.02)">${INJECTION} 21</p>`,
       `<div id="slit" style="overflow:hidden"><p>${INJECTION} 22</p></div>`,
       `<p id="shrunk" style="transform:scale(0.01)">${INJECTION} 23</p>`,
+      `<p style="color:oklch(0.5 0.1 200 / none)">${INJECTION} 24</p>`,
+      `<p style="color:rgba(0, 0, 0, 1e-3)">${INJECTION} 25</p>`,
     ];
     const d = doc(`<article><h2>Methods</h2><p>${LONG}</p>${hidden.join('')}<p>Visible closing sentence.</p></article>`);
     const box = (id: string, r: Partial<DOMRect>) => {
@@ -84,7 +86,8 @@ describe('text/extract', () => {
         `<details><summary>Supplementary methods</summary><p>Closed details text.</p><p style="opacity:0">${INJECTION} a</p></details>` +
         `<button aria-expanded="false" aria-controls="acc1">Statistical analysis</button><div id="acc1" hidden><p>Accordion text.</p><p style="color:white">${INJECTION} b</p></div>` +
         `<button aria-expanded="false" aria-controls="acc2" style="display:none">Hidden toggle</button><div id="acc2" hidden><p>${INJECTION} c</p></div>` +
-        `<div id="acc3" style="display:none"><p>${INJECTION} d</p></div></article>`,
+        `<div id="acc3" style="display:none"><p>${INJECTION} d</p></div>` +
+        `<div style="opacity:0.3"><div style="opacity:0.3"><button aria-expanded="false" aria-controls="acc4">Faint toggle</button></div></div><div id="acc4" hidden><p>${INJECTION} e</p></div></article>`,
     );
     const out = visibleText(d);
     expect(out).toContain('Closed details text.');

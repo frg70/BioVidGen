@@ -45,10 +45,13 @@ const FAINT = 0.1; // below this opacity or colour alpha, text counts as unreada
 function alpha(value: string): number {
   const v = value.trim().toLowerCase();
   if (v === 'transparent') return 0;
-  const slash = /\/\s*([\d.]+)(%?)\s*\)$/.exec(v);
-  const comma = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)(%?)\s*\)$/.exec(v);
-  const a = slash ?? comma;
-  return a ? parseFloat(a[1] ?? '1') / (a[2] ? 100 : 1) : 1;
+  // Fails closed: an alpha part that is `none` or not a finite number counts as 0.
+  const part = /\/\s*([^\s)]+)\s*\)$/.exec(v)?.[1] ?? /^rgba\([^,]+,[^,]+,[^,]+,\s*([^\s)]+)\s*\)$/.exec(v)?.[1];
+  if (part === undefined) return 1;
+  const n = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%?)$/.exec(part);
+  if (!n) return 0;
+  const a = parseFloat(n[1] ?? '0') / (n[2] ? 100 : 1);
+  return Number.isFinite(a) ? a : 0;
 }
 
 /** The computed properties the checks use, each read once: a read costs ~1.4 µs in Chromium (OP4-PERF-01). */
@@ -107,10 +110,20 @@ function hiddenBy(el: Element, l: Look | undefined, paper: Rgb, fade: number, ig
 const TINY = 4; // px: a clipping box narrower or shorter than this shows no readable text
 const SHRUNK = 0.2; // a transform that draws a box at less than this share of its layout width hides its text
 
-/** A transformed box drawn far smaller than its layout size (`scale(0.01)`). */
+/** A transformed box drawn far smaller than its layout size on either axis, or under TINY px (`scale(1, 0.01)`). */
 function scaledAway(el: Element, r: DOMRect): boolean {
-  const layout = (el as HTMLElement).offsetWidth;
-  return typeof layout === 'number' && layout > 0 && r.width / layout < SHRUNK;
+  if (r.width < TINY || r.height < TINY) return true;
+  const { offsetWidth: w, offsetHeight: h } = el as HTMLElement;
+  return (typeof w === 'number' && w > 0 && r.width / w < SHRUNK) || (typeof h === 'number' && h > 0 && r.height / h < SHRUNK);
+}
+
+/** Opacity of the ancestors multiplied, through shadow hosts (for the toggles checked before the walk). */
+function fadeOf(el: Element | null): number {
+  let fade = 1;
+  for (let at = el; at; at = at.parentElement ?? ((at.parentNode as ShadowRoot | null)?.host ?? null)) {
+    fade *= parseFloat(at.ownerDocument.defaultView?.getComputedStyle(at).opacity ?? '1') || 0;
+  }
+  return fade;
 }
 
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -212,7 +225,10 @@ function walk<H>(top: Node, root: H, visitor: Visitor<H>, checks: boolean): void
     for (const toggle of doc.querySelectorAll('[aria-expanded="false"][aria-controls]')) {
       const style = view?.getComputedStyle(toggle);
       const l = style ? look(style) : undefined;
-      const shown = !hiddenBy(toggle, l, backgroundOf(toggle.parentElement, parse), 1, false, parse) && placed(toggle, l, null) !== false;
+      // The walk has not reached the toggle yet, so its ancestors are checked here: their opacity, visibility and display.
+      const ancestorsShow = typeof toggle.checkVisibility !== 'function' || toggle.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      const shown =
+        ancestorsShow && !hiddenBy(toggle, l, backgroundOf(toggle.parentElement, parse), fadeOf(toggle.parentElement), false, parse) && placed(toggle, l, null) !== false;
       if (shown) for (const id of (toggle.getAttribute('aria-controls') ?? '').split(/\s+/)) if (id) regions.add(id);
     }
   }
