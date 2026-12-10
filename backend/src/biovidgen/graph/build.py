@@ -35,7 +35,7 @@ class GraphBuilder:
         self._now = now
 
     def build(self, article: ArticleText, run_id: str) -> BuildSummary:
-        start = time.monotonic()
+        start = time.perf_counter()
         doi = article.doi_norm
         got = extract(article)
         land, calls = self._landscape(doi)
@@ -58,7 +58,7 @@ class GraphBuilder:
                 at=_iso(self._now()),
                 run_id=run_id,
                 op="KG1.build",
-                duration_ms=int((time.monotonic() - start) * 1000),
+                duration_ms=int((time.perf_counter() - start) * 1000),
                 outcome="ok" if saved else "error",
                 error_code=None if saved else "STORE_FAILED",
                 sizes={

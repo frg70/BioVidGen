@@ -30,6 +30,8 @@ from .security import (
     token_matches,
 )
 from .summary.contracts import ArticleText
+from .text.contracts import TextBlocks, TextSummary
+from .text.segment import segment
 
 BODY_METHODS = frozenset({"POST", "PUT", "PATCH"})
 # Normalised DOI, the extension's DOI_PATTERN (src/contracts/page-context.ts) and DOI_MAX.
@@ -37,6 +39,10 @@ DOI = re.compile(r"10\.\d{4,9}/[-._;()/:a-z0-9<>]{1,240}")
 # Distinct statuses, because the extension's http client drops error bodies.
 ARTICLE_ERRORS = {"NOT_FOUND": 404, "UPSTREAM_INVALID": 502, "UPSTREAM_DOWN": 503}
 CHECK_ERRORS = {"UPSTREAM_DOWN": 503}
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
@@ -94,6 +100,28 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
         summary = await run_in_threadpool(graph.build, text, request.state.run_id)
         return JSONResponse(summary.model_dump(mode="json"))
 
+    @app.post("/api/v1/text")
+    async def page_text(request: Request) -> JSONResponse:
+        """OP4 (D40): the page's visible text blocks → ArticleText → the paper graph (KG1). Answers sizes, never text;
+        the text stays on this machine (only the DOI and OpenAlex W ids go out, rule 1)."""
+        start = time.perf_counter()
+        try:
+            page = TextBlocks.model_validate(await request.json())
+        except (ValidationError, ValueError):
+            return JSONResponse({"error": "BAD_BODY"}, status_code=422)
+        text = segment(page)
+        if not DOI.fullmatch(text.doi_norm):
+            return JSONResponse({"error": "BAD_DOI"}, status_code=400)
+        built = await run_in_threadpool(graph.build, text, request.state.run_id)
+        lengths = {n: len(s.text) for n, s in text.sections.items()}
+        sizes = {"blocks": len(page.blocks), "usable": int(text.usable), "truncated": int(text.truncated)} | lengths
+        with contextlib.suppress(sqlite3.Error):
+            append(settings.db_path, LogEntry(at=_now(), run_id=request.state.run_id, op="OP4.text",
+                   duration_ms=int((time.perf_counter() - start) * 1000), outcome="ok", sizes=sizes))  # fmt: skip
+        answer = TextSummary(doi=text.doi_norm, source=text.source, usable=text.usable, truncated=text.truncated,
+                             sections=lengths, missing=text.missing, graph=built)  # fmt: skip
+        return JSONResponse(answer.model_dump(mode="json"))
+
     @app.get("/api/v1/criba")
     def criba(request: Request, doi: str = "", q: str = "", arg: str | None = None) -> JSONResponse:
         """KG1: answers one criba question from the stored graph. A paper never built is built first from its
@@ -137,7 +165,7 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
 
     @app.middleware("http")
     async def boundary(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        start = time.monotonic()
+        start = time.perf_counter()
         given_run_id = request.headers.get("x-bvg-run-id")
         run_id = given_run_id if given_run_id is not None and is_run_id(given_run_id) else new_run_id()
         request.state.run_id = run_id
@@ -159,10 +187,10 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
 
         error_code = denied[1] if denied else f"HTTP_{response.status_code}" if response.status_code >= 400 else None
         entry = LogEntry(
-            at=datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            at=_now(),
             run_id=run_id,
             op=op_names.get(request.url.path) or "unrouted",
-            duration_ms=int((time.monotonic() - start) * 1000),
+            duration_ms=int((time.perf_counter() - start) * 1000),
             outcome="ok" if response.status_code < 400 else "error",
             error_code=error_code,
             status=response.status_code,

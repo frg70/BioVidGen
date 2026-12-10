@@ -69,7 +69,7 @@ class StatusChecker:
         self._last_crossref = float("-inf")
 
     def check(self, doi: str, run_id: str) -> StatusResult | CheckCode:
-        start = time.monotonic()
+        start = time.perf_counter()
         result, sizes = self._flight.run(doi, lambda: self._check(doi))
         append(
             self._db,
@@ -77,7 +77,7 @@ class StatusChecker:
                 at=iso(self._now()),
                 run_id=run_id,
                 op="OP12.check",
-                duration_ms=int((time.monotonic() - start) * 1000),
+                duration_ms=int((time.perf_counter() - start) * 1000),
                 outcome="error" if isinstance(result, str) else "ok",
                 error_code=result if isinstance(result, str) else None,
                 sizes=sizes,

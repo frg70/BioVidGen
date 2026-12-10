@@ -1,0 +1,63 @@
+{
+  "version": "2026-12-10.1",
+  "sections": {
+    "abstract": {
+      "en": ["Abstract", "Summary", "Structured abstract"],
+      "es": ["Resumen", "Resumen estructurado"],
+      "pt": ["Resumo"]
+    },
+    "introduction": {
+      "en": ["Introduction", "Background", "Objective", "Objectives", "Aim", "Aims", "Purpose"],
+      "es": ["Introducción", "Antecedentes", "Marco teórico", "Objetivo", "Objetivos", "Propósito"],
+      "pt": ["Introdução", "Contexto", "Finalidade"]
+    },
+    "methods": {
+      "en": ["Methods", "Method", "Materials and methods", "Material and methods", "Methods and materials", "Materials & methods",
+             "Patients and methods", "Subjects and methods", "Participants and methods", "Methodology", "Experimental procedures",
+             "Study design", "Design", "Setting", "Participants", "Interventions", "Main outcome measures"],
+      "es": ["Métodos", "Método", "Material y métodos", "Materiales y métodos", "Pacientes y métodos", "Sujetos y métodos",
+             "Metodología", "Diseño", "Participantes", "Intervenciones"],
+      "pt": ["Materiais e métodos", "Material e métodos", "Pacientes e métodos", "Casuística e métodos", "Delineamento"]
+    },
+    "results": {
+      "en": ["Results", "Findings"],
+      "es": ["Resultados", "Hallazgos"],
+      "pt": ["Achados"]
+    },
+    "discussion": {
+      "en": ["Discussion", "Comment", "Comments"],
+      "es": ["Discusión", "Comentario"],
+      "pt": ["Discussão"]
+    },
+    "conclusions": {
+      "en": ["Conclusions", "Conclusion", "Concluding remarks"],
+      "es": ["Conclusiones"],
+      "pt": ["Conclusões", "Conclusão", "Considerações finais"]
+    },
+    "declarations": {
+      "en": ["Declarations", "Conflicts of interest", "Conflict of interest", "Competing interests", "Competing interest",
+             "Declaration of competing interest", "Disclosures", "Disclosure", "Funding", "Funding sources", "Financial support",
+             "Data availability", "Data availability statement", "Availability of data and materials",
+             "Ethics approval and consent to participate", "Ethics statement", "Ethical approval", "Consent for publication",
+             "Institutional review board statement", "Informed consent statement", "Acknowledgements", "Acknowledgments",
+             "Author contributions"],
+      "es": ["Conflicto de intereses", "Conflictos de intereses", "Declaración de conflicto de intereses", "Financiamiento",
+             "Financiación", "Fuentes de financiamiento", "Agradecimientos", "Responsabilidades éticas", "Aspectos éticos",
+             "Disponibilidad de datos", "Contribución de los autores"],
+      "pt": ["Conflito de interesses", "Conflitos de interesses", "Financiamento", "Agradecimentos", "Contribuição dos autores",
+             "Disponibilidade de dados"]
+    }
+  },
+  "merged": {
+    "Results and discussion": ["results", "discussion"],
+    "Resultados y discusión": ["results", "discussion"],
+    "Resultados e discussão": ["results", "discussion"],
+    "Discussion and conclusions": ["discussion", "conclusions"],
+    "Discusión y conclusiones": ["discussion", "conclusions"],
+    "Discussão e conclusões": ["discussion", "conclusions"]
+  },
+  "skip": ["References", "Reference list", "Bibliography", "Literature cited", "Works cited", "Referencias",
+           "Referencias bibliográficas", "Bibliografía", "Supplementary material", "Supplementary materials",
+           "Supplementary information", "Supporting information", "Material suplementario", "Material complementar",
+           "Footnotes", "Notes"]
+}

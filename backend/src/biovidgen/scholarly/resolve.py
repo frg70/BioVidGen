@@ -71,7 +71,7 @@ class Resolver:
         self._flight: SingleFlight[tuple] = SingleFlight()  # concurrent requests for one DOI share one call
 
     def resolve(self, doi: str, run_id: str) -> Resolved | ResolveCode:
-        start = time.monotonic()
+        start = time.perf_counter()
         cached = _get(self._db, doi)
         if cached is not None and self._now() - _seconds(cached.fetchedAt) < FRESH_S:
             result: Resolved | ResolveCode = Resolved(article=cached, stale=False, saved=True)
@@ -85,7 +85,7 @@ class Resolver:
                 at=_iso(self._now()),
                 run_id=run_id,
                 op="OP3.openalex",
-                duration_ms=int((time.monotonic() - start) * 1000),
+                duration_ms=int((time.perf_counter() - start) * 1000),
                 outcome="error" if failed else "ok",
                 error_code=result if isinstance(result, str) else None,
                 status=status,
