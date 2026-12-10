@@ -58,7 +58,8 @@ def test_mutants_change_the_code_and_leave_docstrings_and_annotations_alone() ->
 
 
 def test_units_point_at_real_code_and_tests() -> None:
-    """OP3-MUT-01 OP5V-MUT-01 each unit's targets and tests exist, OP3 mutates merge + reconstruct at 80 %, OP5V at 90 %."""
+    """OP3-MUT-01 OP5V-MUT-01 KG1-MUT-01 each unit's targets and tests exist, OP3 mutates merge + reconstruct at 80 %,
+    OP5V at 90 %, KG1 all four graph modules at 80 %, and the nightly workflow runs every unit."""
     backend = Path(__file__).parents[1]
     for unit in mutation_run.UNITS.values():
         assert all((backend / unit.folder / t).is_file() for t in unit.targets)
@@ -69,6 +70,10 @@ def test_units_point_at_real_code_and_tests() -> None:
     op3 = mutation_run.UNITS["op3"]
     assert (op3.targets, op3.target) == (("openalex.py",), 80.0)
     assert mutation_run.UNITS["op5v"].target == 90.0
+    kg1 = mutation_run.UNITS["kg1"]
+    assert (kg1.targets, kg1.target) == (("extract.py", "landscape.py", "criba.py", "build.py"), 80.0)
+    nightly = (backend.parent / ".github" / "workflows" / "nightly.yml").read_text("utf-8")
+    assert all(name in nightly.split("unit: [", 1)[1].split("]", 1)[0] for name in mutation_run.UNITS)
 
 
 def test_mutants_really_behave_differently() -> None:
