@@ -2,6 +2,8 @@
 
 Phase P0 (DOM + Readability + headings) → P2 (Europe PMC JATS, pdf.js, structured-abstract split) · Depends on OP3.
 
+**D39 (owner, 2026-12-10):** OP4 adds a `declarations` section to `ArticleText`, for conflict-of-interest, funding, ethics and data-availability back matter. It is a breaking change: bump `schemaVersion`, change the TS and Python contracts in one PR, and add tests first. KG1 then reads conflict-of-interest statements from it (today they are found only inside known sections).
+
 ## 1. Objective & metrics
 - Objective: **maximise share of article pages yielding usable, correctly bounded sections subject to visible-text-only input (injection defence), session-only storage (copyright) and p95 ≤1.5 s**. Serves H-S2 and every OP5/OP5V call.
 - Formulation: input = active tab DOM (n ≈ 2k–60k nodes) or JATS XML (≤ ~1 MB) or PDF (≤ 20 MB, P2). Output = `ArticleText{source, sections, usable}`. Total text ≤200k chars (cap).

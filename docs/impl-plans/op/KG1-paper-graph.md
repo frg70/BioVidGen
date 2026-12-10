@@ -115,7 +115,7 @@ Both behind the BE0 guard (Host, Origin, token).
 
 ## 6. Not in this unit
 - Full text in the panel: needs OP4. Until then `GET /api/v1/criba` builds a new paper from its OpenAlex abstract (added 2026-12-10, KG1-API-02) and the panel's Criba section asks on demand.
-- LLM free-form questions (ADR-0012 B, now ADR-0013, Proposed), embeddings (C), MeSH (licence `[verify]`).
+- LLM free-form questions (ADR-0013, accepted 2026-12-10; built after OP5), embeddings (C), MeSH (licence `[verify]`).
 - Retiring `Summary.prerequisiteTopics`: kept; ASSUMED complements it with items that carry a sentence.
 
 ## 7. Tasks

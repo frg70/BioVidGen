@@ -27,7 +27,7 @@ Read the relevant source before changing behaviour.
 | How each unit is built (test-first plans) | `docs/impl-plans/` (its README holds spec deltas D1–D37) |
 | Every test that must pass | `docs/testing/test-catalog.md` |
 | Entities, operations, metrics, hypotheses | `docs/discovery/discovery-process-map.md`, `docs/discovery/spec.yaml` |
-| Decisions | `docs/adr/` (0001 and 0002 superseded, 0005 withdrawn, 0010 amends 0006; 0011 page access for OP1; 0012 paper knowledge graph, accepted; 0013 free-form criba questions, Proposed, amends rule 7) |
+| Decisions | `docs/adr/` (0001 and 0002 superseded, 0005 withdrawn, 0010 amends 0006; 0011 page access for OP1; 0012 paper knowledge graph, accepted; 0013 free-form criba questions over graph nodes, accepted, amends rule 7) |
 | Dependency licences, prices, limits | `docs/process-design/dependency-register.md` |
 
 When documents conflict, this is the precedence order. Report the conflict; do not pick silently.
@@ -99,7 +99,7 @@ Each rule is guarded by stop-ship tests in the catalog.
 
 1. **Privacy.** Network calls go only to the allowlist: OpenAlex, Crossref, Europe PMC, Unpaywall (if enabled), the user's chosen LLM host, `localhost:11434`, and the local backend at `127.0.0.1:8765`.
    - Scholarly APIs receive identifiers only (DOI, PMID, PMCID).
-   - The LLM receives one section of text per call.
+   - The LLM receives one section of text per call, or one criba evidence pack of graph nodes from one paper (ADR-0013).
    - No telemetry, analytics or remote logging. (SYS-SEC-01…06)
    - The backend binds to `127.0.0.1` only and follows the same allowlist. Every request passes the Host check, the Origin allowlist and the pairing token (BE0-SEC-01…04). The extension reaches it only at `127.0.0.1:8765` (BE1-SEC-02), and sends only the paper's DOI, to look it up (BE1-SEC-03, OP3-SEC-01).
 2. **Secrets.** API keys live only in `chrome.storage.local`. They never appear in `storage.sync`, logs, exports, diagnostics, prompts, fixtures or commits. (SYS-SEC-10…15)
@@ -111,9 +111,10 @@ Each rule is guarded by stop-ship tests in the catalog.
    - Boundary lint enforces this. (SYS-SEC-26, OP5V-SEC-01)
 5. **Verified means verbatim.** Never add fuzzy matching to OP5V. Any change to the normaliser needs a `NORMALISER_VERSION` bump. (OP5V-PROP-01…03, OP5V-CFG-01)
 6. **Retraction wording.** Never write "no retractado" or "not retracted". Write "no se encontró retractación en {fuentes} al {fecha}". (OP12-PROP-01)
-7. **LLM boundary.**
+7. **LLM boundary** (amended by ADR-0013, 2026-12-10).
    - Call the model without tools.
-   - Treat page text as data, wrapped in nonce delimiters.
+   - Send one section of text (OP5 summaries) or one criba evidence pack: graph nodes from one paper, each node's sentence with its section and offsets, within the provider's context budget (ADR-0013).
+   - Treat page text, and the student's typed question, as data, wrapped in nonce delimiters.
    - Constrain output to a schema.
    - Output is untrusted until OP5V validates it. (OP5-SEC-*)
 8. **Licences.**
