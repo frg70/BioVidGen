@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { BACKEND_HOST } from '../../src/core/egress';
+import { build } from 'esbuild';
 import { expect, test } from './fixtures';
 
 const TOKEN = 'f'.repeat(64);
@@ -92,29 +93,55 @@ test('OP4-E2E-01 OP4-SEC-01 the first question sends the visible text once, to t
   expect(egress.filter((r) => r.postData && new URL(r.url).host !== BACKEND_HOST)).toEqual([]);
 });
 
-test('OP4-PERF-01 a 60k-node page is read and sent within 1.5 s of the question', async ({ context, extensionId, serviceWorker, sites, backend }) => {
+test('OP4-PERF-01 a 60k-node page: the DOM path takes p95 ≤ 1.5 s; question to POST stays under the 3 s fail line', async ({
+  context,
+  extensionId,
+  serviceWorker,
+  sites,
+  backend,
+}) => {
   const rows = Array.from({ length: 10_000 }, (_, i) => `<p>Row ${i} <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span></p>`).join('');
+  const body = `<article><h2>Methods</h2><p>${LONG}</p><h2>Results</h2>${rows}</article>`;
+
+  // acquire_ms as the plan defines it (DOM path: visibility pass and reading), on the content script's own code.
+  const entry = fileURLToPath(new URL('../../src/text/extract.ts', import.meta.url));
+  const bundle = await build({ entryPoints: [entry], bundle: true, format: 'iife', globalName: 'BVG', write: false, logLevel: 'warning' });
+  const bench = await context.newPage();
+  await bench.setContent(page(body));
+  await bench.addScriptTag({ content: bundle.outputFiles[0]?.text ?? '' });
+  const acquire = await bench.evaluate(() => {
+    const reader = (globalThis as unknown as { BVG: { readPageText(d: Document): unknown } }).BVG;
+    return Array.from({ length: 7 }, () => {
+      const started = performance.now();
+      reader.readPageText(document);
+      return performance.now() - started;
+    }).sort((a, b) => a - b);
+  });
+  await bench.close();
+
+  // The whole path in the extension: question → content script → panel → POST.
   backend.state = 'on';
   backend.token = TOKEN;
   const panel = await setUp(context, serviceWorker, extensionId);
-  const times: number[] = [];
+  const total: number[] = [];
   for (let run = 0; run < 3; run++) {
     const doi = `10.1371/journal.pone.99000${run}`; // a new paper each run, so the panel visibly moves to it
     const url = `https://journals.plos.org/plosone/article?id=${doi}`;
     backend.cribas.set(`${doi}|DESIGN`, { ...CRIBA.DESIGN, doi });
-    sites.set(url, page(`<article><h2>Methods</h2><p>${LONG}</p><h2>Results</h2>${rows}</article>`, doi));
+    sites.set(url, page(body, doi));
     const paper = await openPaper(context, url);
     await expect(panel.getByText(doi, { exact: true })).toBeVisible();
-    const criba = panel.getByRole('region', { name: 'Criba: preguntas sobre el artículo' });
-    const posted = panel.context().waitForEvent('request', { predicate: (r) => r.method() === 'POST' && r.url().endsWith('/api/v1/text'), timeout: 10_000 });
-    const button = criba.getByRole('button', { name: '¿Qué tipo de estudio es?' });
+    const button = panel.getByRole('region', { name: 'Criba: preguntas sobre el artículo' }).getByRole('button', { name: '¿Qué tipo de estudio es?' });
     await expect(button).toBeEnabled();
+    const posted = panel.context().waitForEvent('request', { predicate: (r) => r.method() === 'POST' && r.url().endsWith('/api/v1/text'), timeout: 10_000 });
     const started = Date.now();
     await button.evaluate((b: HTMLElement) => b.click()); // no actionability waits: the clock times the extension
     await posted;
-    times.push(Date.now() - started);
+    total.push(Date.now() - started);
     await paper.close();
   }
-  console.log(`OP4-PERF-01 read+send ms: ${times.join(', ')}`);
-  expect(Math.max(...times)).toBeLessThanOrEqual(1_500);
+  const p95 = acquire[Math.ceil(0.95 * acquire.length) - 1] ?? Infinity;
+  console.log(`OP4-PERF-01 acquire ms: ${acquire.map(Math.round).join(', ')} (p95 ${Math.round(p95)}); question to POST ms: ${total.join(', ')}`);
+  expect(p95).toBeLessThanOrEqual(1_500);
+  expect(Math.max(...total)).toBeLessThan(3_000);
 });

@@ -35,40 +35,103 @@ function colour(value: string): Rgb | null {
 }
 
 const WHITE: Rgb = [255, 255, 255];
+const FAINT = 0.1; // below this opacity or colour alpha, text counts as unreadable
+
+/** The alpha of a computed colour: 0 for `transparent`, the fourth component of `rgba()`, else 1. */
+function alpha(value: string): number {
+  const v = value.trim().toLowerCase();
+  if (v === 'transparent') return 0;
+  const a = /^rgba?\(.*[,/]\s*([\d.]+)(%?)\s*\)$/.exec(v);
+  if (!a || /^rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/.test(v)) return 1;
+  return parseFloat(a[1] ?? '1') / (a[2] ? 100 : 1);
+}
+
+/** The computed properties the checks use, each read once: a read costs ~1.4 µs in Chromium (OP4-PERF-01). */
+type Look = {
+  display: string;
+  visibility: string;
+  opacity: number;
+  fontSize: number;
+  textIndent: number;
+  clipPath: string;
+  color: string;
+  background: string;
+  overflow: string;
+  position: string;
+  transform: string;
+};
+function look(s: CSSStyleDeclaration): Look {
+  const display = s.display;
+  // text-indent, overflow and transform do not apply to inline boxes (CSS 2.1 §16.1, §11.1; CSS Transforms 1 §3).
+  const inline = display === 'inline';
+  return {
+    display,
+    visibility: s.visibility,
+    opacity: parseFloat(s.opacity),
+    fontSize: parseFloat(s.fontSize),
+    textIndent: inline ? 0 : parseFloat(s.textIndent),
+    clipPath: s.clipPath,
+    color: s.color,
+    background: s.backgroundColor,
+    overflow: inline ? 'visible' : s.overflow,
+    position: s.position,
+    transform: inline ? 'none' : s.transform,
+  };
+}
 
 /**
- * Hidden by its own style or attributes: what a page can use to hide injected text (OP4-SEC-01). `paper` is the
- * background behind the element. ponytail: background images are not seen; text drawn on one in the page's
- * background colour is dropped.
+ * Hidden by its own style or attributes: what a page can use to hide injected text (OP4-SEC-01). Fails closed:
+ * any clip-path counts as hidden. `paper` is the background behind the element. ponytail: background images are
+ * not seen; text drawn on one in the page's background colour is dropped.
  */
-function hiddenBy(el: Element, s: CSSStyleDeclaration | undefined, paper: Rgb, ignoreDisplay: boolean, parse: (v: string) => Rgb | null): boolean {
+function hiddenBy(el: Element, l: Look | undefined, paper: Rgb, ignoreDisplay: boolean, parse: (v: string) => Rgb | null): boolean {
   if (el.getAttribute('aria-hidden') === 'true') return true;
   if (!ignoreDisplay && el.hasAttribute('hidden')) return true;
-  if (!s) return false;
-  if (!ignoreDisplay && s.display === 'none') return true;
-  if (s.visibility === 'hidden' || s.visibility === 'collapse' || s.opacity === '0') return true;
-  if (parseFloat(s.fontSize) <= 1) return true;
-  const ink = parse(s.color);
-  const fill = parse(s.backgroundColor) ?? paper;
+  if (!l) return false;
+  if (!ignoreDisplay && l.display === 'none') return true;
+  if (l.visibility === 'hidden' || l.visibility === 'collapse' || l.opacity < FAINT) return true;
+  if (l.fontSize <= 1 || l.textIndent < -500) return true;
+  if (l.clipPath && l.clipPath !== 'none') return true;
+  if (alpha(l.color) < FAINT) return true;
+  const ink = parse(l.color);
+  const fill = parse(l.background) ?? paper;
   return ink !== null && ink.every((c, i) => Math.abs(c - (fill[i] ?? 0)) <= 8);
 }
 
-/** Only these can move an element away from where its visible parent put it, so only these need layout read. */
-// ponytail: negative margins and text-indent can also park text off-screen; add them if a page is seen doing it.
-const mayMove = (s: CSSStyleDeclaration) => s.position !== 'static' || s.transform !== 'none';
+type Box = { left: number; top: number; right: number; bottom: number };
+const meet = (a: Box | null, b: Box): Box =>
+  a ? { left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) } : b;
 
-/** Rendered (no box under a closed <details>, content-visibility), not a 1-pixel box, not parked off-screen. */
-function rendered(el: Element, s: CSSStyleDeclaration | undefined): boolean {
-  if (s?.display === 'contents') return true; // no box of its own, but its children render
+/**
+ * Rendered (checkVisibility: no box under a closed <details>, content-visibility), and where it can be seen. Layout
+ * is read only for elements that can move (positioned, transformed) or clip (overflow): a 1-pixel box, a box
+ * parked off-screen, a zero-area clipping or scaled-to-nothing box, or a moved box outside the nearest clipping
+ * ancestor (`clip`) hides its text. Returns the clip box for the element's children, or false when hidden.
+ * ponytail: static text pushed out of a clipping ancestor by negative margins is not caught.
+ */
+function placed(el: Element, l: Look | undefined, clip: Box | null): Box | null | false {
+  if (l?.display === 'contents') return clip; // no box of its own, but its children render
   if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) return false;
-  if (s && !mayMove(s)) return true;
+  if (!l) return clip;
+  const clips = l.overflow !== 'visible';
+  const transformed = l.transform !== 'none';
+  const moves = l.position !== 'static' || transformed;
+  if (!clips && !moves) return clip;
+  if (l.position === 'absolute') {
+    const cut = el.ownerDocument.defaultView?.getComputedStyle(el).clip;
+    if (cut && cut !== 'auto') return false; // the clip: rect() idiom
+  }
   const view = el.ownerDocument.defaultView;
   const r = el.getBoundingClientRect();
-  if (r.width > 0 || r.height > 0) {
-    if (r.width <= 1 && r.height <= 1) return false;
+  const empty = r.width === 0 || r.height === 0;
+  if (moves) {
+    if ((r.width > 0 || r.height > 0) && r.width <= 1 && r.height <= 1) return false;
     if (r.right + (view?.scrollX ?? 0) <= 0 || r.bottom + (view?.scrollY ?? 0) <= 0) return false;
+    if (transformed && empty) return false;
+    if (clip && (r.right <= clip.left || r.left >= clip.right || r.bottom <= clip.top || r.top >= clip.bottom)) return false;
   }
-  return true;
+  if (clips && empty) return false;
+  return clips ? meet(clip, r) : clip;
 }
 
 function createParser() {
@@ -119,7 +182,7 @@ interface Visitor<H> {
   text(data: string, parent: H): void;
   exit(handle: H): void;
 }
-type Item<H> = { node: Node; parent: H; where: Place; depth: number; paper: Rgb } | { done: H };
+type Item<H> = { node: Node; parent: H; where: Place; depth: number; paper: Rgb; clip: Box | null } | { done: H };
 
 /**
  * Visits what is visible below `top`, in document order. With `checks` off (an inert copy, which has no styles or
@@ -132,21 +195,22 @@ function walk<H>(top: Node, root: H, visitor: Visitor<H>, checks: boolean): void
   const regions = new Set<string>();
   if (checks) {
     for (const toggle of doc.querySelectorAll('[aria-expanded="false"][aria-controls]')) {
-      const s = view?.getComputedStyle(toggle);
-      const shown = !hiddenBy(toggle, s, backgroundOf(toggle.parentElement, parse), false, parse) && rendered(toggle, s);
+      const style = view?.getComputedStyle(toggle);
+      const l = style ? look(style) : undefined;
+      const shown = !hiddenBy(toggle, l, backgroundOf(toggle.parentElement, parse), false, parse) && placed(toggle, l, null) !== false;
       if (shown) for (const id of (toggle.getAttribute('aria-controls') ?? '').split(/\s+/)) if (id) regions.add(id);
     }
   }
   const stack: Item<H>[] = [];
   const base = checks && top.nodeType === 1 ? backgroundOf(top as Element, parse) : WHITE;
-  pushChildren(top, (node) => stack.push({ node, parent: root, where: 'page', depth: 0, paper: base }));
+  pushChildren(top, (node) => stack.push({ node, parent: root, where: 'page', depth: 0, paper: base, clip: null }));
   let count = 0;
   for (let item = stack.pop(); item && count < MAX_NODES; item = stack.pop()) {
     if ('done' in item) {
       visitor.exit(item.done);
       continue;
     }
-    const { node, parent, where, depth, paper } = item;
+    const { node, parent, where, depth, paper, clip } = item;
     count++;
     if (node.nodeType === 3) {
       visitor.text((node as Text).data, parent);
@@ -156,17 +220,21 @@ function walk<H>(top: Node, root: H, visitor: Visitor<H>, checks: boolean): void
     const el = node as Element;
     if (SKIP.has(el.localName) || el.getAttribute('role') === 'navigation') continue;
     const place: Place = where === 'page' && el.id && regions.has(el.id) ? 'root' : where;
-    const s = checks ? view?.getComputedStyle(el) : undefined;
-    if (checks && (hiddenBy(el, s, paper, place === 'root', parse) || (place === 'page' && !rendered(el, s)))) continue;
+    const style = checks ? view?.getComputedStyle(el) : undefined;
+    const l = style ? look(style) : undefined;
+    if (checks && hiddenBy(el, l, paper, place === 'root', parse)) continue;
+    // Inside a collapsed region there is no layout to read: only its own styles count.
+    const inner = checks && place === 'page' ? placed(el, l, clip) : clip;
+    if (inner === false) continue;
     const handle = visitor.enter(el, parent);
     stack.push({ done: handle });
-    const fill = (s && parse(s.backgroundColor)) ?? paper;
+    const fill = (l && parse(l.background)) ?? paper;
     const closedDetails = el.localName === 'details' && !(el as HTMLDetailsElement).open;
     pushChildren(el, (child) => {
       // A closed <details> hides everything but its summary; that summary is the visible toggle.
       const toggle = child.nodeType === 1 && (child as Element).localName === 'summary';
       const next: Place = place !== 'page' ? 'inside' : closedDetails && !toggle ? 'root' : 'page';
-      stack.push({ node: child, parent: handle, where: next, depth: depth + 1, paper: fill });
+      stack.push({ node: child, parent: handle, where: next, depth: depth + 1, paper: fill, clip: inner });
     });
   }
 }

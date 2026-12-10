@@ -78,7 +78,8 @@ Update this file at the end of every working session, in the same PR as the work
   - backend `text/`: `POST /api/v1/text` takes visible blocks, segments by heading (en/es/pt, `headings.json`), drops references, back matter → `declarations`, structured-abstract fallback, 200k cap, builds the KG1 graph; answers and logs sizes only;
   - extension `src/text/`: one visibility walk (own style, checkVisibility, layout only for positioned/transformed), closed `<details>` and `aria-expanded` regions kept, open shadow roots; sent on the first criba question about a detected paper, never for a typed DOI;
   - 22 backend OP4 tests (1,973 backend), 187 unit, 34 e2e; catalog OP4 29/54 (open: spike HYP, P2 PDF/JATS, Europe PMC, pinned storage, E2E-02 needs OP5, FUZZ nightly, MUT);
-  - PERF-01: 60k-node page read+send 1.26–1.40 s headless (first version 4.9–6.5 s; Readability alone ~0.7 s);
+  - PERF-01: 60k-node page, DOM path p95 0.93 s, question to POST 1.18–1.31 s headless (first version 4.9–6.5 s; Readability alone ~0.7 s);
+  - security review (2026-12-10) found clip-path, `clip`, text-indent, zero-size overflow, scale(0), escaped-from-clip and low-alpha text unhandled, and a post after navigation: all fixed with tests;
   - also fixed: log durations used `time.monotonic` (15.6 ms ticks on Windows), now `perf_counter`;
   - **owner to decide:** KG1 stores section text in `kg_nodes` while OP4-SEC-04 says ArticleText is not stored unless pinned.
 - [ ] **Next:** OP4 spike (H1/H2, open-access publishers, headless) → OP5 stub → OP13 Export.

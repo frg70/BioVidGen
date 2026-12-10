@@ -28,6 +28,15 @@ describe('text/extract', () => {
       `<p hidden>${INJECTION} 8</p>`,
       `<p id="off" style="position:absolute">${INJECTION} 9</p>`,
       `<p id="sr" style="position:absolute">${INJECTION} 10</p>`,
+      `<p style="color:transparent">${INJECTION} 11</p>`,
+      `<p style="color:rgba(0, 0, 0, 0.05)">${INJECTION} 12</p>`,
+      `<p style="opacity:0.05">${INJECTION} 13</p>`,
+      `<p style="clip-path:inset(50%)">${INJECTION} 14</p>`,
+      `<p style="position:absolute;clip:rect(0px, 0px, 0px, 0px)">${INJECTION} 15</p>`,
+      `<p style="text-indent:-9999px">${INJECTION} 16</p>`,
+      `<div style="overflow:hidden;height:0"><p>${INJECTION} 17</p></div>`,
+      `<p style="transform:scale(0)">${INJECTION} 18</p>`,
+      `<div id="clipper" style="overflow:hidden"><p id="escaped" style="position:absolute">${INJECTION} 19</p></div>`,
     ];
     const d = doc(`<article><h2>Methods</h2><p>${LONG}</p>${hidden.join('')}<p>Visible closing sentence.</p></article>`);
     const box = (id: string, r: Partial<DOMRect>) => {
@@ -36,6 +45,8 @@ describe('text/extract', () => {
     };
     box('off', { left: -10000, right: -9000, width: 1000, height: 20, bottom: 20 });
     box('sr', { width: 1, height: 1, right: 101, bottom: 101 });
+    box('clipper', { left: 0, top: 0, right: 500, bottom: 300, width: 500, height: 300 });
+    box('escaped', { left: 600, top: 10, right: 900, bottom: 30, width: 300, height: 20 }); // outside its clipping parent
     const out = texts(readPageText(d));
     expect(out).not.toContain(INJECTION);
     expect(out).toContain('Visible closing sentence.');
@@ -171,7 +182,7 @@ describe('text/extract', () => {
       onMessage: { addListener: (l) => void listeners.add(l), removeListener: (l) => void listeners.delete(l) },
       sendMessage: () => Promise.reject(new Error('unused')),
     };
-    createMessaging(runtime).handle(GetPageText, async () => ok(page));
+    createMessaging(runtime).handle(GetPageText, async () => ok({ url: 'https://journal.example/a', text: page }));
     const panel = createMessaging(runtime, {
       tabs: {
         sendMessage: (_tab, message) =>
@@ -181,7 +192,7 @@ describe('text/extract', () => {
       },
     });
     const got = await panel.sendToTab(GetPageText, 3, {});
-    expect(got).toEqual(ok(page));
+    expect(got).toEqual(ok({ url: 'https://journal.example/a', text: page }));
     expect(JSON.stringify(page).length).toBeLessThan(64 * 1024 * 1024);
   });
 });

@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import type { DetectedPage } from '../src/contracts/page-context';
+import { URL_MAX, type DetectedPage } from '../src/contracts/page-context';
 import { createMessaging, type RuntimeLike } from '../src/core/messaging';
 import { ok } from '../src/core/result';
 import { DEFAULT_RULES, safeDetect } from '../src/detect/detect';
@@ -45,7 +45,7 @@ export default defineContentScript({
     ctx.onInvalidated(() => loop.stop());
     messaging.handle(GetPageContext, async () => ok(current ?? { page: detect(), durationMs: 0, seq: 0 }));
     // OP4: read only when the panel asks, which it does when the student first asks about the paper.
-    messaging.handle(GetPageText, async () => ok(readPageText(document)));
+    messaging.handle(GetPageText, async () => ok({ url: location.href.slice(0, URL_MAX), text: readPageText(document) }));
     loop.runNow();
   },
 });

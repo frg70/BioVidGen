@@ -76,8 +76,10 @@ async function boot() {
     const tabId = panel.tabId;
     const runId = newRunId();
     const sending = log.op(runId, 'OP4.text', async () => {
-      const text = await messaging.sendToTab(GetPageText, tabId, {});
-      return text.ok ? backend.text(doi, text.value, runId) : text;
+      const read = await messaging.sendToTab(GetPageText, tabId, {});
+      if (!read.ok) return read;
+      // The tab may have moved on since detection: text from another address is not this paper's.
+      return read.value.url === page.url ? backend.text(doi, read.value.text, runId) : err('PAGE_CHANGED');
     });
     sent.set(key, sending);
     void sending.then((r) => r.ok || sent.delete(key)); // a failed send is tried again at the next question

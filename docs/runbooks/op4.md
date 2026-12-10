@@ -33,7 +33,8 @@ Edit `headings.json`, bump `version`, run `uv run pytest tests/test_op4.py`. OP4
 - Code: `extension/src/text/` (`extract.ts`, `messages.ts`), contract `extension/src/contracts/page-text.ts`, client `backend.text()`, panel `entrypoints/sidepanel/main.tsx` (`sendText`), content script handler `GetPageText`. Tests: `src/text/extract.test.ts`, `src/backend/client.test.ts`, `tests/e2e/text.spec.ts`.
 - When: the student's first criba question about a **detected** paper reads the page and posts it, once per tab, URL and DOI, before the question. A typed DOI sends nothing (the page may not be that paper). A failed send is retried at the next question; meanwhile answers come from the abstract graph and say so.
 - What: visible text blocks only (see `extension/src/text/README.md`). Pages with fewer than two headings go through Readability first (D41).
-- Speed: a 60k-node page is read and sent in 1.26–1.40 s in headless Chromium 156 (OP4-PERF-01, target 1.5 s). If it slows: style reads dominate (one per element, ~8 properties); the plan's adapt rule is to check only elements that hold text.
+- Speed (OP4-PERF-01, headless Chromium 156, 60k nodes): DOM path p95 0.93 s (target 1.5 s); question to POST 1.18–1.31 s (fail line 3 s). Style reads dominate (~1.4 µs each, ~11 per element). If it slows, the plan's adapt rule is to check inherited properties (visibility, colour, font size, text-indent) only on elements that hold text.
+- Guard: the content script returns the URL it read; the panel posts only if it is still the detected page.
 
 ## Open
 - OP4-SEC-04 says ArticleText is not stored unless pinned; KG1 stores section text in `kg_nodes` (the paper node body). Owner to decide.
