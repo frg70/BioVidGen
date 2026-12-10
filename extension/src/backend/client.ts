@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ResolvedSchema, type Resolved } from '../contracts/article';
 import { StatusResultSchema, type StatusResult } from '../contracts/status-check';
+import { CribaAnswerSchema, type CribaAnswer, type CribaQuestion } from '../contracts/criba';
 import { BACKEND_HOST } from '../core/egress';
 import type { Http } from '../core/http';
 import { createDefaultHttp } from '../core/http';
@@ -68,10 +69,11 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
   }
 
   /** A DOI lookup on the backend. Only the DOI is sent. */
-  async function byDoi<T>(path: string, doi: string, runId: RunId, schema: z.ZodType<T>): Promise<Result<T, ArticleCode>> {
+  async function byDoi<T>(path: string, doi: string, runId: RunId, schema: z.ZodType<T>, extra: Record<string, string> = {}): Promise<Result<T, ArticleCode>> {
     const token = await storedToken();
     if (token === null) return err('UNPAIRED');
-    const url = `${BASE}${path}?doi=${encodeURIComponent(doi)}`;
+    const params = new URLSearchParams({ doi, ...extra });
+    const url = `${BASE}${path}?${params.toString()}`;
     // The backend retries upstream itself (up to 3 attempts of about 7.5 s each), so this client does not.
     const got = await http.get(url, { timeoutMs: 30_000, retry: false, headers: { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId } });
     if (got.ok) {
@@ -95,6 +97,12 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
       const got = await byDoi('/api/v1/status-check', doi, runId, StatusResultSchema);
       return got.ok || got.code !== 'NOT_FOUND' ? (got as Result<StatusResult, StatusCode>) : err('UPSTREAM_INVALID');
     },
+    /**
+     * KG1: one criba question about the paper. The backend answers from its graph, built from the OpenAlex abstract
+     * the first time (only the DOI leaves the machine). `arg` is the abbreviation or term for ABBREVIATION and MENTIONS.
+     */
+    criba: (doi: string, question: CribaQuestion, runId: RunId, arg?: string): Promise<Result<CribaAnswer, ArticleCode>> =>
+      byDoi('/api/v1/criba', doi, runId, CribaAnswerSchema, arg === undefined ? { q: question } : { q: question, arg }),
     /** Where things stand now. Called when the panel opens and when the student asks to retry. */
     async check(runId: RunId): Promise<BackendResult> {
       const up = await reachable();

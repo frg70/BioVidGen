@@ -2,33 +2,35 @@
 paper (a verbatim sentence), the landscape (OpenAlex ids) or background (knowledge the paper assumes, not from it).
 No answer rates the paper (rule 10)."""
 
+import bisect
 import json
 from pathlib import Path
 from typing import Literal
 
 from ..db import connect
-from ..summary.normaliser import Normalised, find_quote, is_word, normalize, normalize_with_map
+from ..summary.normaliser import Normalised, find_quote, normalize, normalize_with_map
 from .contracts import CribaAnswer, Item, Quote, Source
 from .extract import ORDER, _Section
 
-QUESTIONS: dict[str, str] = {
-    "DESIGN": "¿Qué tipo de estudio es?",
-    "SAMPLE": "¿Con cuántos participantes?",
-    "STATISTICS": "¿Qué métodos estadísticos usaron?",
-    "COI": "¿Declaran conflictos de interés?",
-    "GAP": "¿Qué hueco de conocimiento dicen atender?",
-    "AIM": "¿Qué se propusieron?",
-    "CONTRIBUTION": "¿Qué dicen los autores que aporta?",
-    "LIMITATIONS": "¿Qué limitaciones reconocen?",
-    "ASSUMED": "¿Qué conocimientos previos asume?",
-    "ABBREVIATION": "¿Qué significa esta sigla?",
-    "MENTIONS": "¿Dónde menciona este término?",
-    "FIELD": "¿Dónde se ubica en su campo?",
-    "BUILDS_ON": "¿Sobre qué trabajos se apoya?",
-    "CITED_BY": "¿Qué trabajos lo citan?",
-    "RELATED": "¿Qué trabajos se relacionan?",
-    "CONNECTIONS": "¿Qué otros artículos que leí se conectan con este?",
-}
+# The question texts live in the extension's _locales (cribaQ_*), the only place they are shown.
+QUESTIONS = (
+    "DESIGN",
+    "SAMPLE",
+    "STATISTICS",
+    "COI",
+    "GAP",
+    "AIM",
+    "CONTRIBUTION",
+    "LIMITATIONS",
+    "ASSUMED",
+    "ABBREVIATION",
+    "MENTIONS",
+    "FIELD",
+    "BUILDS_ON",
+    "CITED_BY",
+    "RELATED",
+    "CONNECTIONS",
+)
 NEEDS_ARG = {"ABBREVIATION", "MENTIONS"}
 FACT_KIND = {
     "SAMPLE": "sample_size",
@@ -65,7 +67,14 @@ def answer(db: Path, doi: str, question: str, arg: str | None) -> CribaAnswer | 
         edges = c.execute("SELECT rel, dst, body FROM kg_edges WHERE paper = ? ORDER BY rowid", (doi,)).fetchall()
         items = _items(c, doi, paper, [(r, d, json.loads(b)) for r, d, b in edges], question, arg)
     found = items if question != "ABBREVIATION" else [i for i in items if i.provenance == "paper"]
-    return CribaAnswer(question=question, doi=doi, items=items, notFound=not found, landscape=paper["landscape"])
+    return CribaAnswer(
+        question=question,
+        doi=doi,
+        items=items,
+        notFound=not found,
+        landscape=paper["landscape"],
+        textSource=paper["source"],
+    )
 
 
 def _q(body: dict) -> Quote:
@@ -75,13 +84,13 @@ def _q(body: dict) -> Quote:
 def _items(c, doi: str, paper: dict, edges: list, question: str, arg: str | None) -> list[Item]:
     if question == "DESIGN":
         return [
-            Item(text=b["label"], provenance="paper", key=d.split(":", 1)[1], quote=_q(b))
+            Item(text=b["label"], provenance="paper", key=d.partition(":")[2], quote=_q(b))
             for r, d, b in edges
             if r == "HAS_DESIGN"
         ]
     if question == "STATISTICS":
         return [
-            Item(text=b["label"], provenance="paper", key=d.split(":", 1)[1], quote=_q(b))
+            Item(text=b["label"], provenance="paper", key=d.partition(":")[2], quote=_q(b))
             for r, d, b in edges
             if r == "USES_METHOD"
         ]
@@ -112,14 +121,13 @@ def _items(c, doi: str, paper: dict, edges: list, question: str, arg: str | None
 
 
 def _labels(c, ids: list[str]) -> dict[str, str]:
-    if not ids:
-        return {}
-    out: dict[str, str] = {}
-    for i in range(0, len(ids), 500):
-        chunk = ids[i : i + 500]
-        q = f"SELECT id, label, body FROM kg_nodes WHERE id IN ({','.join('?' * len(chunk))})"  # noqa: S608 (only ? placeholders)
-        out.update({row[0]: row[1] for row in c.execute(q, chunk)})
-    return out
+    return {i: label for i, (label, _) in _nodes(c, ids).items()}
+
+
+def _nodes(c, ids: list[str]) -> dict[str, tuple[str, dict]]:
+    """id -> (label, body). ponytail: one query; SQLite allows 32,766 parameters, far above a paper's references."""
+    q = f"SELECT id, label, body FROM kg_nodes WHERE id IN ({','.join('?' * len(ids))})"  # noqa: S608 (only ? placeholders)
+    return {r[0]: (r[1], json.loads(r[2])) for r in c.execute(q, ids)}
 
 
 def _field(c, edges: list) -> list[Item]:
@@ -135,21 +143,17 @@ def _field(c, edges: list) -> list[Item]:
         chain.append(row[0])
     names = _labels(c, chain)
     return [
-        Item(text=names.get(i, i), provenance="landscape", key=i, source=Source(openalexId=i.split(":", 1)[1]))
+        Item(text=names.get(i, i), provenance="landscape", key=i, source=Source(openalexId=i.partition(":")[2]))
         for i in reversed(chain)
     ]
 
 
 def _works(c, ids: list[str]) -> list[Item]:
-    rows: dict[str, tuple[str, dict]] = {}
-    for i in range(0, len(ids), 500):
-        chunk = ids[i : i + 500]
-        q = f"SELECT id, label, body FROM kg_nodes WHERE id IN ({','.join('?' * len(chunk))})"  # noqa: S608 (only ? placeholders)
-        rows.update({r[0]: (r[1], json.loads(r[2])) for r in c.execute(q, chunk)})
+    rows = _nodes(c, ids)
     items = []
     for i in ids:
         label, body = rows.get(i, (i, {}))
-        wid = i.split(":", 1)[1]
+        wid = i.partition(":")[2]
         items.append(
             Item(
                 text=label,
@@ -164,7 +168,7 @@ def _works(c, ids: list[str]) -> list[Item]:
 def _abbreviation(edges: list, short: str) -> list[Item]:
     for exact in (True, False):
         for r, d, b in edges:
-            name = d.split(":", 1)[1]
+            name = d.partition(":")[2]
             if r in ("DEFINES", "ASSUMES") and (name == short if exact else name.lower() == short.lower()):
                 if r == "DEFINES":
                     return [Item(text=b["expansion"], provenance="paper", key=name, quote=_q(b))]
@@ -173,7 +177,8 @@ def _abbreviation(edges: list, short: str) -> list[Item]:
 
 
 def _mentions(sections: dict[str, str], term: str) -> list[Item]:
-    """Sentences holding the term, matched after the OP5V normaliser: exact, whole words only (rule 5)."""
+    """Sentences holding the term, matched after the OP5V normaliser: exact, whole words only (rule 5). Each sentence is
+    searched on its own, so find_quote sees the sentence edge as the boundary it is."""
     needle = normalize(term)
     items: list[Item] = []
     if not needle:
@@ -183,32 +188,14 @@ def _mentions(sections: dict[str, str], term: str) -> list[Item]:
             continue
         s = _Section(name, sections[name])
         norm = normalize_with_map(s.text)
-        seen: set[int] = set()
-        for i in _matches(norm, needle):
-            j = s.at(norm.start[i])
-            if j is not None and j not in seen:
-                seen.add(j)
+        for j, (a, b) in enumerate(s.spans):
+            x, y = bisect.bisect_left(norm.start, a), bisect.bisect_left(norm.start, b)
+            if find_quote(Normalised(norm.text[x:y], norm.start[x:y], norm.end[x:y]), needle) >= 0:
                 q = s.quote(j)
                 items.append(Item(text=q.text, provenance="paper", quote=q))
-            if len(items) >= MAX_MENTIONS:
-                return items
+                if len(items) >= MAX_MENTIONS:
+                    return items
     return items
-
-
-def _matches(norm: Normalised, needle: str, tries: int = 200):
-    """Every match find_quote accepts. find_quote looks at the character before a match, so a slice that starts
-    at `offset` hides it: that one check is repeated here for matches after the first position."""
-    offset = 0
-    for _ in range(tries):
-        k = find_quote(Normalised(norm.text[offset:], norm.start[offset:], norm.end[offset:]), needle)
-        if k < 0:
-            return
-        i = offset + k
-        inside_word = i > 0 and is_word(norm.text[i - 1]) and is_word(needle[0])
-        inside_cluster = i > 0 and norm.start[i - 1] == norm.start[i]
-        if not inside_word and not inside_cluster:
-            yield i
-        offset = i + 1
 
 
 def _connections(c, doi: str) -> list[Item]:

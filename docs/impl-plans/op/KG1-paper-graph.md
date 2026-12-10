@@ -34,7 +34,7 @@ The first run scored lower; four causes were fixed with tests: numbered JATS hea
 - Rule 3/7: nothing here calls an LLM; text from the paper is stored and returned as data, never as markup.
 - Rule 4: only `graph/build.py` writes `kg_nodes` and `kg_edges` (KG1-SEC-02).
 - Rule 6/10: no answer contains a verdict word list (`bueno`, `malo`, `confiable`, `de baja calidad`, `good`, `bad`, `reliable`, `low quality`, `not retracted`, `no retractado`) outside quoted paper sentences (KG1-PROP-02).
-- Input limits: `ArticleText` passes the strict contract; the 1 MB body cap applies; at most 200 facts per paper.
+- Input limits: `ArticleText` passes the strict contract; the 1 MB body cap applies; the per-kind caps bound a paper to 58 facts with lexicon v2 (3 designs, 5 sizes, 27 methods, 5 each of gap, aim, contribution and limitation, 3 conflict-of-interest).
 
 ## 4. Spec
 ### Graph
@@ -114,7 +114,7 @@ Both behind the BE0 guard (Host, Origin, token).
 - Recall vs. precision: cues are tight; a missed sentence shows "no se encontró", a wrong one would show a real sentence under the wrong question. The student always sees the sentence, so a wrong one is visible.
 
 ## 6. Not in this unit
-- The side-panel view: it needs page text, which arrives with OP4. The API is ready for it.
+- Full text in the panel: needs OP4. Until then `GET /api/v1/criba` builds a new paper from its OpenAlex abstract (added 2026-12-10, KG1-API-02) and the panel's Criba section asks on demand.
 - LLM free-form questions (ADR-0012 B), embeddings (C), MeSH (licence `[verify]`).
 - Retiring `Summary.prerequisiteTopics`: kept; ASSUMED complements it with items that carry a sentence.
 

@@ -1,0 +1,281 @@
+{
+ "DESIGN": {
+  "schemaVersion": 1,
+  "question": "DESIGN",
+  "doi": "10.1234/kg.a1",
+  "items": [
+   {
+    "text": "randomized controlled trial",
+    "provenance": "paper",
+    "key": "rct",
+    "quote": {
+     "section": "abstract",
+     "start": 73,
+     "end": 178,
+     "text": "Methods: We conducted a randomised controlled trial in 342 patients with type 2 diabetes mellitus (T2DM)."
+    },
+    "source": null
+   }
+  ],
+  "notFound": false,
+  "landscape": "ok",
+  "textSource": "oa_xml"
+ },
+ "GAP": {
+  "schemaVersion": 1,
+  "question": "GAP",
+  "doi": "10.1234/kg.a1",
+  "items": [
+   {
+    "text": "However, few studies have tested reminders in primary care.",
+    "provenance": "paper",
+    "key": null,
+    "quote": {
+     "section": "introduction",
+     "start": 69,
+     "end": 128,
+     "text": "However, few studies have tested reminders in primary care."
+    },
+    "source": null
+   },
+   {
+    "text": "Background: Little is known about metformin adherence in Mexican adults.",
+    "provenance": "paper",
+    "key": null,
+    "quote": {
+     "section": "abstract",
+     "start": 0,
+     "end": 72,
+     "text": "Background: Little is known about metformin adherence in Mexican adults."
+    },
+    "source": null
+   }
+  ],
+  "notFound": false,
+  "landscape": "ok",
+  "textSource": "oa_xml"
+ },
+ "ASSUMED": {
+  "schemaVersion": 1,
+  "question": "ASSUMED",
+  "doi": "10.1234/kg.a1",
+  "items": [
+   {
+    "text": "randomized controlled trial",
+    "provenance": "background",
+    "key": "design:rct",
+    "quote": {
+     "section": "abstract",
+     "start": 73,
+     "end": 178,
+     "text": "Methods: We conducted a randomised controlled trial in 342 patients with type 2 diabetes mellitus (T2DM)."
+    },
+    "source": null
+   },
+   {
+    "text": "logistic regression",
+    "provenance": "background",
+    "key": "method:logistic_regression",
+    "quote": {
+     "section": "methods",
+     "start": 122,
+     "end": 174,
+     "text": "We used logistic regression and the chi-square test."
+    },
+    "source": null
+   },
+   {
+    "text": "chi-square test",
+    "provenance": "background",
+    "key": "method:chi_square",
+    "quote": {
+     "section": "methods",
+     "start": 122,
+     "end": 174,
+     "text": "We used logistic regression and the chi-square test."
+    },
+    "source": null
+   },
+   {
+    "text": "confidence interval",
+    "provenance": "background",
+    "key": "method:confidence_interval",
+    "quote": {
+     "section": "abstract",
+     "start": 179,
+     "end": 224,
+     "text": "Results: HbA1c fell by 0.8% (95% CI 0.5-1.1)."
+    },
+    "source": null
+   },
+   {
+    "text": "intention-to-treat analysis",
+    "provenance": "background",
+    "key": "method:intention_to_treat",
+    "quote": {
+     "section": "methods",
+     "start": 175,
+     "end": 270,
+     "text": "Analyses followed the intention-to-treat principle, e.g. all randomised patients were analysed."
+    },
+    "source": null
+   },
+   {
+    "text": "HbA1c",
+    "provenance": "background",
+    "key": "abbr:HbA1c",
+    "quote": {
+     "section": "abstract",
+     "start": 179,
+     "end": 224,
+     "text": "Results: HbA1c fell by 0.8% (95% CI 0.5-1.1)."
+    },
+    "source": null
+   },
+   {
+    "text": "SMS",
+    "provenance": "background",
+    "key": "abbr:SMS",
+    "quote": {
+     "section": "introduction",
+     "start": 129,
+     "end": 203,
+     "text": "The aim of this study was to test whether SMS reminders improve adherence."
+    },
+    "source": null
+   },
+   {
+    "text": "Health Sciences",
+    "provenance": "landscape",
+    "key": "domain:4",
+    "quote": null,
+    "source": {
+     "openalexId": "4",
+     "doi": null,
+     "year": null
+    }
+   },
+   {
+    "text": "Medicine",
+    "provenance": "landscape",
+    "key": "field:27",
+    "quote": null,
+    "source": {
+     "openalexId": "27",
+     "doi": null,
+     "year": null
+    }
+   },
+   {
+    "text": "Endocrinology, Diabetes and Metabolism",
+    "provenance": "landscape",
+    "key": "subfield:2712",
+    "quote": null,
+    "source": {
+     "openalexId": "2712",
+     "doi": null,
+     "year": null
+    }
+   },
+   {
+    "text": "Diabetes Management and Adherence",
+    "provenance": "landscape",
+    "key": "topic:T10017",
+    "quote": null,
+    "source": {
+     "openalexId": "T10017",
+     "doi": null,
+     "year": null
+    }
+   }
+  ],
+  "notFound": false,
+  "landscape": "ok",
+  "textSource": "oa_xml"
+ },
+ "BUILDS_ON": {
+  "schemaVersion": 1,
+  "question": "BUILDS_ON",
+  "doi": "10.1234/kg.a1",
+  "items": [
+   {
+    "text": "Work 1",
+    "provenance": "landscape",
+    "key": "W1",
+    "quote": null,
+    "source": {
+     "openalexId": "W1",
+     "doi": "10.5555/w1",
+     "year": 2001
+    }
+   },
+   {
+    "text": "Work 2",
+    "provenance": "landscape",
+    "key": "W2",
+    "quote": null,
+    "source": {
+     "openalexId": "W2",
+     "doi": "10.5555/w2",
+     "year": 2002
+    }
+   }
+  ],
+  "notFound": false,
+  "landscape": "ok",
+  "textSource": "oa_xml"
+ },
+ "ABBREVIATION": {
+  "schemaVersion": 1,
+  "question": "ABBREVIATION",
+  "doi": "10.1234/kg.a1",
+  "items": [
+   {
+    "text": "HbA1c",
+    "provenance": "background",
+    "key": "HbA1c",
+    "quote": {
+     "section": "abstract",
+     "start": 179,
+     "end": 224,
+     "text": "Results: HbA1c fell by 0.8% (95% CI 0.5-1.1)."
+    },
+    "source": null
+   }
+  ],
+  "notFound": true,
+  "landscape": "ok",
+  "textSource": "oa_xml"
+ },
+ "COI": {
+  "schemaVersion": 1,
+  "question": "COI",
+  "doi": "10.1234/kg.a1",
+  "items": [
+   {
+    "text": "Competing interests: the authors declare no conflict of interest.",
+    "provenance": "paper",
+    "key": null,
+    "quote": {
+     "section": "conclusions",
+     "start": 30,
+     "end": 95,
+     "text": "Competing interests: the authors declare no conflict of interest."
+    },
+    "source": null
+   }
+  ],
+  "notFound": false,
+  "landscape": "ok",
+  "textSource": "oa_xml"
+ },
+ "COI_NOT_FOUND": {
+  "schemaVersion": 1,
+  "question": "COI",
+  "doi": "10.1234/kg.a1",
+  "items": [],
+  "notFound": true,
+  "landscape": "ok",
+  "textSource": "oa_xml"
+ }
+}

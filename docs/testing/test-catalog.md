@@ -493,7 +493,15 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-SEC-01 | SEC | rule 1 | every landscape URL is api.openalex.org with only a DOI or W ids; paper text never appears in a URL | PR |
 | KG1-SEC-02 | SEC | rule 4 | only `graph/build.py` writes `kg_nodes` / `kg_edges` | PR |
 | KG1-SEC-03 | SEC | guard | both routes need the token and an allowed Origin | PR |
-| KG1-API-01 | INT | routes | POST /api/v1/graph → 200 summary; GET /api/v1/criba → 200 / 400 BAD_DOI / 400 BAD_QUESTION / 404 NOT_BUILT | PR |
+| KG1-API-01 | INT | routes | POST /api/v1/graph → 200 summary; GET /api/v1/criba → 200 / 400 BAD_DOI / 400 BAD_QUESTION; 422 bad body | PR |
+| KG1-API-02 | INT | built from the abstract | GET /api/v1/criba for a paper never built builds it from the OP3 OpenAlex abstract (`textSource: abstract_only`), once; full text from POST replaces it; unknown DOI → 404 | PR |
+| KG1-MUT-01 | MUT | mutation score | `scripts/mutation_run.py --unit kg1` ≥ 80% on extract, landscape, criba, build | NIGHTLY |
+| KG1-CON-01 | CON | backend snapshot | `extension/fixtures/backend/criba-answers.json` equals what the backend answers for the same paper | PR |
+| KG1-CON-02 | CON | extension contract | every recorded answer parses with `CribaAnswerSchema`; an unknown provenance does not | PR |
+| KG1-SEC-04 | SEC | panel egress | `criba()` sends only `doi`, `q` and `arg` to 127.0.0.1:8765, with token and run id, no body | PR |
+| KG1-RES-01 | RES | client failures | 503, 404, 400, a broken contract and no token map to codes; never shown as an answer | PR |
+| KG1-E2E-01 | E2E | panel | nothing is asked until a question is picked; design with its sentence and section; assumed knowledge labelled background; not found worded as "no se encontró en el texto disponible"; undefined abbreviation | PR |
+| KG1-A11Y-01 | A11Y | panel | criba is a labelled region; answers land in a polite live region; questions work from the keyboard; no images or scripts in answers | PR |
 | KG1-MIG-01 | MIG | migration 5 | a v4 database migrates; old rows kept | PR |
 | KG1-OBS-01 | OBS | log | one `KG1.build` row per build with run id and counts only | PR |
 | KG1-PERF-01 | PERF | build | p95 ≤ 200 ms on a 60 KB paper, landscape stubbed | PR |

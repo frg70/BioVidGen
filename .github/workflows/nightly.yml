@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        unit: [op5v, op3, op12] # OP5V-MUT-01 and OP12-MUT-01 target 90 %, OP3-MUT-01 80 % (scripts/mutation_run.py)
+        unit: [op5v, op3, op12, kg1] # OP5V-MUT-01 and OP12-MUT-01 target 90 %, OP3-MUT-01 and KG1-MUT-01 80 % (scripts/mutation_run.py)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: pipx install uv==0.9.11

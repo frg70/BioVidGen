@@ -11,6 +11,7 @@ import { createPanelTracker, type PanelState, type TabsLike } from '../../src/de
 import { newRunId } from '../../src/core/runid';
 import { BackendStatus, type BackendView } from './backend';
 import { PaperView, type Check, type Lookup } from './paper';
+import type { Ask } from './criba';
 
 // Composition root. IndexedDB failure falls back to memory-only logging (SVC0 plan §7);
 // the banner for that state belongs to VW1.
@@ -28,10 +29,11 @@ let actions: { onEnterDoi: (raw: string) => boolean; onClearDoi: () => void } = 
 let backendActions: { onRetry: () => void; onPair: (token: string) => void } = { onRetry: () => undefined, onPair: () => undefined };
 let lookupArticle: Lookup | null = null; // one function for the panel's life, so the header asks once per DOI
 let checkStatus: Check | null = null;
+let askCriba: Ask | null = null;
 function draw() {
   if (!root) return;
   render(
-    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null}>
+    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null} ask={backendView === 'paired' ? askCriba : null}>
       <BackendStatus view={backendView} extensionId={browser.runtime.id} moveFocus={studentActed} {...backendActions} />
     </PaperView>,
     root,
@@ -57,6 +59,10 @@ async function boot() {
   checkStatus = (doi) => {
     const runId = newRunId();
     return log.op(runId, 'OP12.check', () => backend.statusCheck(doi, runId));
+  };
+  askCriba = (doi, question, arg) => {
+    const runId = newRunId();
+    return log.op(runId, 'KG1.criba', () => backend.criba(doi, question, runId, arg));
   };
   backendActions = {
     onRetry: () => {

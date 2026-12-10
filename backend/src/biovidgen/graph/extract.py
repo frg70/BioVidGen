@@ -25,8 +25,8 @@ SECTIONS_FOR = {
     "limitation": ("discussion", "conclusions"),
     "coi": tuple(reversed(ORDER)),
 }
+# The caps bound a paper to 3 + 5 + len(methods) + 23 facts (58 with lexicon v2); no separate total cap.
 CAP = {"design": 3, "sample_size": 5, "gap": 5, "aim": 5, "contribution": 5, "limitation": 5, "coi": 3}
-MAX_FACTS = 200
 MIN_CHARS, MIN_WORDS = 20, 4  # as OP5V quotes: shorter is a heading, not a statement
 MAX_ASSUMED = 30
 
@@ -180,7 +180,6 @@ def extract(article: ArticleText) -> Extracted:
     out.facts += _methods(secs)
     for kind in ("gap", "aim", "contribution", "limitation", "coi"):
         out.facts += _cue_sentences(secs, kind)
-    out.facts = out.facts[:MAX_FACTS]
     _abbreviations(secs, out)
     return out
 

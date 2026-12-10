@@ -1,6 +1,7 @@
 """KG1 build: the only writer of kg_nodes and kg_edges (rule 4). One paper's edges are replaced in one transaction, so
 a rebuild is idempotent; shared nodes (designs, methods, abbreviations, topics, works) are upserted and kept."""
 
+import hashlib
 import itertools
 import json
 import sqlite3
@@ -12,11 +13,12 @@ from pathlib import Path
 from ..db import connect
 from ..log import LogEntry, append
 from ..scholarly import http
+from ..scholarly.contracts import Article
 from ..scholarly.resolve import Fetch
 from ..summary.contracts import ArticleText
 from . import landscape as ls
 from .contracts import BuildSummary
-from .extract import LEXICON_VERSION, Extracted, extract
+from .extract import LEXICON_VERSION, ORDER, Extracted, extract
 
 Node = tuple[str, str, str, dict]  # id, kind, label, body
 Edge = tuple[str, str, str, dict]  # src, rel, dst, body
@@ -91,6 +93,26 @@ class GraphBuilder:
         return (record, works, citing), calls
 
 
+def abstract_text(article: Article) -> ArticleText:
+    """The OpenAlex abstract as an abstract-only ArticleText, until OP4 sends the page text."""
+    abstract = article.abstract or ""
+    sections = {"abstract": {"text": abstract, "headingSeen": None, "mergedWith": None}} if abstract else {}
+    return ArticleText.model_validate(
+        {
+            "doi_norm": article.doi,
+            "contentHash": hashlib.sha256(abstract.encode()).hexdigest(),
+            "source": "abstract_only",
+            "sections": sections,
+            "missing": [n for n in ORDER if n not in sections],
+            "language": None,
+            "usable": bool(abstract),
+            "truncated": False,
+            "headingsVersion": "openalex",
+            "schemaVersion": 1,
+        }
+    )
+
+
 def _graph(
     article: ArticleText,
     got: Extracted,
@@ -102,6 +124,7 @@ def _graph(
     body = {
         "sections": {name: s.text for name, s in article.sections.items()},
         "landscape": "unavailable" if land is None else "ok",
+        "source": article.source,
         "builtAt": _iso(now),
         "lexicon": LEXICON_VERSION,
     }
@@ -118,9 +141,7 @@ def _graph(
             edges.append((paper, "USES_METHOD", f"method:{f.key}", {"label": f.label, "quote": q}))
         else:
             n += 1
-            edges.append(
-                (paper, "FACT", f"fact:{f.kind}:{n}", {"kind": f.kind, "label": f.label, "key": f.key, "quote": q})
-            )
+            edges.append((paper, "FACT", f"fact:{f.kind}:{n}", {"kind": f.kind, "key": f.key, "quote": q}))
     for short, (expansion, q) in got.defined.items():
         nodes.append((f"abbr:{short}", "abbreviation", short, {}))
         edges.append((paper, "DEFINES", f"abbr:{short}", {"expansion": expansion, "quote": q.model_dump()}))
@@ -153,9 +174,9 @@ def _write(db: Path, doi: str, nodes: list[Node], edges: list[Edge]) -> None:
         c.executemany(
             "INSERT INTO kg_nodes (id, kind, label, body) VALUES (?, ?, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET label = excluded.label, body = excluded.body",
-            [(i, k, label, json.dumps(b, ensure_ascii=False)) for i, k, label, b in nodes],
+            [(i, k, label, json.dumps(b)) for i, k, label, b in nodes],
         )
         c.executemany(
             "INSERT OR IGNORE INTO kg_edges (paper, src, rel, dst, body) VALUES (?, ?, ?, ?, ?)",
-            [(doi, s, r, d, json.dumps(b, ensure_ascii=False)) for s, r, d, b in edges],
+            [(doi, s, r, d, json.dumps(b)) for s, r, d, b in edges],
         )

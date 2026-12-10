@@ -1,4 +1,5 @@
-"""Mutation testing (OP5V-MUT-01, OP3-MUT-01, OP12-MUT-01). `uv run python scripts/mutation_run.py --unit op5v|op3|op12`
+"""Mutation testing (OP5V-MUT-01, OP3-MUT-01, OP12-MUT-01, KG1-MUT-01).
+`uv run python scripts/mutation_run.py --unit op5v|op3|op12|kg1 [--file name.py ...]`
 
 Standard library only. mutmut does not run on native Windows, which the team uses, and cosmic-ray pulls in an
 LGPL package that the licence gate refuses (delta D34). Every mutant runs on a temporary copy, so an interrupted
@@ -47,6 +48,13 @@ UNITS = {
     ),
     # The decision table, notice map and preprint rule (catalog OP12-MUT-01; statusText is TypeScript, see runbook).
     "op12": Unit(Path("src/biovidgen/scholarly"), ("status.py",), ("tests/test_op12.py",), "not unit_21", 90.0),
+    "kg1": Unit(
+        Path("src/biovidgen/graph"),
+        ("extract.py", "landscape.py", "criba.py", "build.py"),
+        ("tests/test_kg1.py",),
+        "not perf",
+        80.0,
+    ),
 }
 
 _COMPARE = {
@@ -174,6 +182,7 @@ def _workspace(root: Path) -> Path:
     shutil.copy(BACKEND / "pyproject.toml", backend)
     for shared in ("op5v", "backend"):
         shutil.copytree(REPO / "extension/fixtures" / shared, root / "extension/fixtures" / shared)
+    shutil.copytree(REPO / "extension/public/_locales", root / "extension/public/_locales")  # KG1-PROP-02 reads them
     return backend
 
 
@@ -208,11 +217,14 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--unit", choices=sorted(UNITS), default="op5v")
     parser.add_argument("--target", type=float, help="override the unit's catalog target")
+    parser.add_argument("--file", action="append", help="only these files of the unit (repeatable)")
     args = parser.parse_args()
+    sys.stdout.reconfigure(errors="backslashreplace")  # type: ignore[union-attr]  # mutant text on a cp1252 console
     unit = UNITS[args.unit]
     target = unit.target if args.target is None else args.target
+    names = [n for n in unit.targets if not args.file or n in args.file]
 
-    mutants = [m for name in unit.targets for m in mutants_of(name, (BACKEND / unit.folder / name).read_text("utf-8"))]
+    mutants = [m for name in names for m in mutants_of(name, (BACKEND / unit.folder / name).read_text("utf-8"))]
     print(f"{len(mutants)} mutants, {args.workers} workers", flush=True)
     with tempfile.TemporaryDirectory(prefix="bvg-mut-") as tmp:
         spaces: Queue[Path] = Queue()
@@ -240,7 +252,7 @@ def main() -> int:
 
     survivors = [m for m, code in results if code == 0]
     score = 100 * (len(results) - len(survivors)) / len(results)
-    per_file = {name: [c for m, c in results if m.file == name] for name in unit.targets}
+    per_file = {name: [c for m, c in results if m.file == name] for name in names}
     for name, codes in per_file.items():
         print(f"{name}: {sum(c != 0 for c in codes)}/{len(codes)} killed")
     for m, code in results:

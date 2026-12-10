@@ -1,6 +1,6 @@
 # Runbook: KG1 Paper knowledge graph and criba questions
 
-Owner: dev lead. Decision: ADR-0012 (Proposed; option A built). Code: `backend/src/biovidgen/graph/` (`extract.py` rules, `lexicon.json` cues, `landscape.py` OpenAlex, `build.py` the only writer, `criba.py` questions). Plan: `docs/impl-plans/op/KG1-paper-graph.md` (delta D39). Tests: `backend/tests/test_kg1.py`. Practice: `backend/scripts/practice_kg.py`.
+Owner: dev lead. Decision: ADR-0012 (Proposed; option A built). Code: `backend/src/biovidgen/graph/` (`extract.py` rules, `lexicon.json` cues, `landscape.py` OpenAlex, `build.py` the only writer, `criba.py` questions); panel `extension/entrypoints/sidepanel/criba.tsx`, client `extension/src/backend/client.ts` (`criba`), contract `extension/src/contracts/criba.ts`, strings `cribaQ_*` and `criba*` in `_locales`. Plan: `docs/impl-plans/op/KG1-paper-graph.md` (delta D39). Tests: `backend/tests/test_kg1.py`. Practice: `backend/scripts/practice_kg.py`.
 
 ## What it does
 `POST /api/v1/graph` takes the paper's text (`ArticleText`, the OP4 contract) and builds its part of one local graph:
@@ -12,7 +12,7 @@ Owner: dev lead. Decision: ADR-0012 (Proposed; option A built). Code: `backend/s
 
 - **Only the DOI and OpenAlex W ids leave the machine** (rule 1). The text stays in `kg_nodes` (the paper node's body) in the local SQLite file.
 - **No LLM** is called. Free-form questions wait for the owner (ADR-0012 option B changes rule 7).
-- **The panel does not call it yet:** it needs page text, which arrives with OP4.
+- **The panel asks on demand:** a Criba section under the status chip lists the questions; nothing is sent until the student picks one. A paper asked about for the first time is built from its OpenAlex abstract (OP3; only the DOI goes out), so answers say "Solo con el resumen" until OP4 sends the page text to `POST /api/v1/graph`, which replaces it.
 
 ## Answers
 | Backend answer | Cause | Client shows |
@@ -20,7 +20,7 @@ Owner: dev lead. Decision: ADR-0012 (Proposed; option A built). Code: `backend/s
 | 200 `{doi, facts, abbreviations, landscape, saved}` | built | — |
 | 200 criba `{question, items, notFound, landscape}` | asked | items with their sentence or source; `notFound` → "no se encontró en el texto disponible" (never "no hay") |
 | 400 `BAD_DOI` / `BAD_QUESTION` | client bug | — |
-| 404 `NOT_BUILT` | the paper was never built | build first |
+| 404 `NOT_FOUND` / 503 / 502 | first question about a paper OpenAlex does not know, or OpenAlex down | the panel shows "No se pudo consultar" |
 | 422 `BAD_BODY` | the body is not an `ArticleText` | — |
 
 `landscape: "unavailable"`: OpenAlex failed or answered with another work (D37). Paper facts are stored anyway; rebuild later to add the landscape.
@@ -48,6 +48,11 @@ Gotchas:
 - `ArticleText` has no back-matter section; the script appends declarations to `conclusions` (D39 proposes a `declarations` section).
 
 ## Acceptance (2026-12-10)
-- 27 KG1 tests; backend total 1,923; catalog KG1 26/29 (the 3 open rows are the practice hypotheses, measured: design 9/11, sample size 8/11, gap or aim 9/11).
+- 41 KG1 tests; backend total 1,938; catalog KG1 26/29 (the 3 open rows are the practice hypotheses, measured: design 9/11, sample size 8/11, gap or aim 9/11).
 - Timing: extraction ~100 ms, build p95 under 200 ms on a 60 KB paper with the landscape stubbed; criba p95 under 50 ms with 200 papers. Timing tests fail under heavy CPU load (see `memory.md`).
-- Not done: mutation run for `graph/` (add a `kg1` unit to `scripts/mutation_run.py`), the panel view (after OP4), the extension's Zod mirror of `CribaAnswer` (with the view).
+- Panel: 4 extension tests (contract, egress, failures, e2e with a11y); `extension/fixtures/backend/criba-answers.json` is checked against the backend by KG1-CON-01.
+- Mutation: `uv run python scripts/mutation_run.py --unit kg1` (target 80%; `--file x.py` runs one file). **94.3%** (692/734; extract 267/303, landscape 88/89, criba 201/205, build 136/137), 2026-12-10.
+  - First run 68.9% found real gaps: no test per section route, per cap, at the statement size bounds or per no-split word; the OpenAlex URLs, node kinds, paper body and log sizes were unchecked. Tests added.
+  - It also found dead code, now removed: a 200-fact cap the per-kind caps never reach (58 at most), 500-id chunks (SQLite allows 32,766 parameters), the Spanish question texts (the panel uses `_locales`; KG1-PROP-02 now checks those), and two guards in MENTIONS that could never fire. MENTIONS now runs `find_quote` once per sentence: same answers, ~6x faster.
+  - 42 survivors. Most are in `long_form` (Schwartz-Hearst index arithmetic: the tests cover the outcome on real abbreviations, not each step). Equivalent: `Literal` strings, `rstrip("sX")`, `range(3)` on a 4-level chain, `quote(safe="/X")`, the ms factor.
+  - The runner printed survivors in cp1252 and crashed on the first non-Latin-1 one; stdout now replaces what it cannot encode.

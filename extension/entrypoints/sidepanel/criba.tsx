@@ -1,0 +1,119 @@
+import { useRef, useState } from 'preact/hooks';
+import type { ArticleCode } from '../../src/backend/client';
+import type { CribaAnswer, CribaItem, CribaQuestion } from '../../src/contracts/criba';
+import { t, type MessageKey } from '../../src/core/i18n';
+import type { Result } from '../../src/core/result';
+
+/** Asks one criba question about a DOI through the backend (KG1). Null while the backend is not paired. */
+export type Ask = (doi: string, question: CribaQuestion, arg?: string) => Promise<Result<CribaAnswer, ArticleCode>>;
+
+/** Questions with no argument, in the order a journal club reads a paper. Asked only when the student clicks. */
+const ASKED: CribaQuestion[] = [
+  'DESIGN',
+  'SAMPLE',
+  'STATISTICS',
+  'AIM',
+  'GAP',
+  'CONTRIBUTION',
+  'LIMITATIONS',
+  'COI',
+  'ASSUMED',
+  'FIELD',
+  'BUILDS_ON',
+  'CITED_BY',
+  'RELATED',
+  'CONNECTIONS',
+];
+const LANDSCAPE: CribaQuestion[] = ['FIELD', 'BUILDS_ON', 'CITED_BY', 'RELATED', 'CONNECTIONS'];
+const question = (q: CribaQuestion) => t(`cribaQ_${q}` as MessageKey);
+const section = (s: string) => t(`cribaSection_${s}` as MessageKey);
+
+function Source({ item }: { item: CribaItem }) {
+  if (item.provenance === 'background') return <>{t('cribaBackground')}</>;
+  if (item.provenance === 'landscape') {
+    const parts = [item.source?.year ? String(item.source.year) : null, item.source?.doi ?? null].filter(Boolean);
+    return <>{[t('cribaLandscape'), ...parts].join(' · ')}</>;
+  }
+  return <>{item.quote ? t('cribaFromPaper', section(item.quote.section)) : t('cribaFromPaper', '')}</>;
+}
+
+function Answer({ answer }: { answer: CribaAnswer }) {
+  const notDefined = answer.question === 'ABBREVIATION' && answer.notFound && answer.items.length > 0;
+  return (
+    <>
+      {answer.textSource === 'abstract_only' ? <p>{t('cribaAbstractOnly')}</p> : null}
+      {answer.landscape === 'unavailable' && LANDSCAPE.includes(answer.question) ? <p>{t('cribaLandscapeDown')}</p> : null}
+      {notDefined ? <p>{t('cribaNotDefined')}</p> : answer.notFound ? <p>{t('cribaNotFound')}</p> : null}
+      <ul>
+        {answer.items.map((item, i) => (
+          <li key={i}>
+            <span>{item.text}</span>
+            {item.quote && item.quote.text !== item.text ? <blockquote>{item.quote.text}</blockquote> : null}
+            <small>
+              {' — '}
+              <Source item={item} />
+            </small>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** KG1 criba: questions over the paper graph. Every answer says where it comes from; none rates the paper. */
+export function Criba({ doi, ask }: { doi: string; ask: Ask }) {
+  const [asked, setAsked] = useState<CribaQuestion | null>(null);
+  const [result, setResult] = useState<Result<CribaAnswer, ArticleCode> | 'asking' | null>(null);
+  const [term, setTerm] = useState('');
+  const latest = useRef(0);
+
+  const run = (q: CribaQuestion, arg?: string) => {
+    const mine = ++latest.current; // only the last question asked is shown
+    setAsked(q);
+    setResult('asking');
+    void ask(doi, q, arg).then((r) => {
+      if (latest.current === mine) setResult(r);
+    });
+  };
+  const withTerm = (q: CribaQuestion) => {
+    const value = term.trim();
+    if (value) run(q, value.slice(0, 100));
+  };
+
+  return (
+    <section aria-labelledby="criba-title">
+      <h3 id="criba-title">{t('cribaTitle')}</h3>
+      <p>{t('cribaIntro')}</p>
+      <ul>
+        {ASKED.map((q) => (
+          <li key={q}>
+            <button type="button" aria-pressed={asked === q} onClick={() => run(q)}>
+              {question(q)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          withTerm('MENTIONS');
+        }}
+      >
+        <label>
+          {t('cribaTerm')}
+          <input type="text" value={term} maxLength={100} spellcheck={false} onInput={(e) => setTerm(e.currentTarget.value)} />
+        </label>
+        <button type="button" onClick={() => withTerm('ABBREVIATION')}>
+          {question('ABBREVIATION')}
+        </button>
+        <button type="submit">{question('MENTIONS')}</button>
+      </form>
+      <div role="status" aria-live="polite">
+        {asked && result !== null ? <h4>{question(asked)}</h4> : null}
+        {result === 'asking' ? <p>{t('cribaAsking')}</p> : null}
+        {result !== null && result !== 'asking' && !result.ok ? <p>{t('cribaUnavailable')}</p> : null}
+        {result !== null && result !== 'asking' && result.ok ? <Answer answer={result.value} /> : null}
+      </div>
+    </section>
+  );
+}

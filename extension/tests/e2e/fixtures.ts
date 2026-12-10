@@ -21,6 +21,8 @@ export interface BackendStub {
   articles: Map<string, unknown>;
   /** OP12 answers by DOI; any other DOI is a 503 UPSTREAM_DOWN, as when neither OpenAlex nor Crossref answers. */
   statuses: Map<string, unknown>;
+  /** KG1 answers by `doi|question`; anything else is a 503 UPSTREAM_DOWN. */
+  cribas: Map<string, unknown>;
 }
 
 /**
@@ -42,6 +44,11 @@ async function answerAsBackend(route: Route, backend: BackendStub): Promise<void
   }
   if (path === '/api/v1/status-check') {
     const found = backend.statuses.get(new URL(request.url()).searchParams.get('doi') ?? '');
+    return found === undefined ? route.fulfill({ status: 503, json: { error: 'UPSTREAM_DOWN' } }) : route.fulfill({ status: 200, json: found });
+  }
+  if (path === '/api/v1/criba') {
+    const params = new URL(request.url()).searchParams;
+    const found = backend.cribas.get(`${params.get('doi') ?? ''}|${params.get('q') ?? ''}`);
     return found === undefined ? route.fulfill({ status: 503, json: { error: 'UPSTREAM_DOWN' } }) : route.fulfill({ status: 200, json: found });
   }
   return route.fulfill({ status: 200, json: { paired: true } });
@@ -78,7 +85,7 @@ export const test = base.extend<{
   },
   // eslint-disable-next-line no-empty-pattern
   backend: async ({}, use) => {
-    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map() });
+    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map() });
   },
   context: async ({ egress, pages, sites, backend }, use) => {
     const context = await chromium.launchPersistentContext('', {

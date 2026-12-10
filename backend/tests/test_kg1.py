@@ -32,8 +32,13 @@ from biovidgen.summary.contracts import ArticleText
 
 from .conftest import BASE, EXT_ORIGIN
 
+SNAPSHOT = Path(__file__).parents[2] / "extension" / "fixtures" / "backend" / "criba-answers.json"
 DOI = "10.1234/kg.a1"
 OTHER = "10.1234/kg.b2"
+FRESH = "10.1234/kg.c3"
+MISSING = "10.1234/kg.d4"
+ABSTRACT_WORDS = ["We", "conducted", "a", "randomised", "controlled", "trial", "in", "120", "patients."]
+ABSTRACT_INDEX = {w: [i for i, x in enumerate(ABSTRACT_WORDS) if x == w] for w in ABSTRACT_WORDS}
 
 SECTIONS = {
     "abstract": (
@@ -114,9 +119,12 @@ class OpenAlex:
         q = urllib.parse.parse_qs(u.query)
         if u.path.startswith("/works/doi:"):
             doi = urllib.parse.unquote(u.path[len("/works/doi:") :])
+            if doi == MISSING:
+                return oh.Answer(status=404, content_type="application/json", body=b"{}", retry_after=None), 1
             wid = "W100" if doi == DOI else "W200"
             return ok(
                 {
+                    "abstract_inverted_index": ABSTRACT_INDEX,
                     "id": f"https://openalex.org/{wid}",
                     "doi": f"https://doi.org/{doi}",
                     "topics": [topic()],
@@ -295,6 +303,99 @@ def test_kg1_unit_08_abbreviations() -> None:
     assert not {"T2DM", "BMI", "CI"} & set(got.assumed_abbreviations)
     roman = ex.extract(article(sections={"methods": "Phase III and phase II trials in stage IV disease."}))
     assert not {"III", "II", "IV"} & set(roman.assumed_abbreviations)
+    many = " ".join(f"Z{c}Q and Y{c}K were measured." for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+    assert len(ex.extract(article(sections={"methods": many})).assumed_abbreviations) == 30
+    edge = ex.extract(
+        article(sections={"methods": "ABCDEF ABCDEFG ABCDEFGHIJK1 ABCDEFGHIJKL1 and body mass index (BMI) BMIs."})
+    )
+    assert set(edge.assumed_abbreviations) == {"ABCDEF", "ABCDEFGHIJK1"}
+
+
+# Literal on purpose: a test that read ex.NO_SPLIT_AFTER would pass whatever the set held.
+NO_SPLIT = [
+    "al",
+    "e.g",
+    "i.e",
+    "eg",
+    "ie",
+    "fig",
+    "figs",
+    "vs",
+    "approx",
+    "no",
+    "p",
+    "dr",
+    "mr",
+    "mrs",
+    "ref",
+    "refs",
+    "eq",
+    "ca",
+    "cf",
+    "et",
+    "st",
+    "vol",
+    "pp",
+]
+
+
+def test_kg1_unit_01_no_split_words() -> None:
+    """KG1-UNIT-01 a period after each listed abbreviation never ends a sentence; after a plain word it does."""
+    for w in NO_SPLIT:
+        text = f"Shown in {w}. Twelve more here."
+        assert [text[a:b] for a, b in ex.sentences(text)] == [text], w
+    assert len(ex.sentences("Shown in vitro. Twelve more here.")) == 2
+    text = "Fig. 2 shows it. Next one here."
+    assert [text[a:b] for a, b in ex.sentences(text)] == ["Fig. 2 shows it.", "Next one here."]
+
+
+def test_kg1_unit_02_design_fallback_sections() -> None:
+    """KG1-UNIT-02 a design named only outside abstract and methods is still found, from any section."""
+    for name in ("methods", "introduction", "results", "discussion", "conclusions"):
+        assert kinds({name: "We ran a cohort study here."}, "design"), name
+
+
+def test_kg1_unit_04_years_and_zero() -> None:
+    """KG1-UNIT-04 1900-2100 before a noun is a year (bounds inclusive); after n = it is a count; 0 is never a size."""
+    text = (
+        "We enrolled 1899 adults, 1900 adults, 2100 adults and 2101 adults; n = 2000. Then 0 patients and 50 patients."
+    )
+    assert [f for f in kinds({"methods": text}, "sample_size")] == ["1899", "2101", "2000", "50"]
+
+
+def kinds(sections: dict[str, str], kind: str) -> list[str]:
+    return [f.label for f in ex.extract(article(sections=sections)).facts if f.kind == kind]
+
+
+def test_kg1_unit_06_sections_and_caps() -> None:
+    """KG1-UNIT-06 each kind reads its own sections; each kind keeps at most its cap; statement size bounds are inclusive."""
+    aim = "The aim of this study was to measure adherence."
+    contribution = "To our knowledge, no trial has measured adherence."
+    assert kinds({"abstract": aim}, "aim") == [aim]
+    assert kinds({"methods": aim}, "aim") == [aim]
+    assert kinds({"conclusions": contribution}, "contribution") == [contribution]
+    assert kinds({"abstract": contribution}, "contribution") == [contribution]
+    assert kinds({"conclusions": "Its main limitation was the small sample."}, "limitation")
+    assert kinds({"results": "Of 250 participants, most finished."}, "sample_size") == ["250"]
+    six = {
+        "gap": "Little is known about outcome {}.",
+        "aim": "The aim of this study was outcome {}.",
+        "contribution": "To our knowledge outcome {} is new.",
+        "limitation": "Limitation {} is worth noting here.",
+    }
+    for kind, sentence in six.items():
+        section = {"gap": "introduction", "aim": "introduction"}.get(kind, "discussion")
+        text = " ".join(sentence.format(i) for i in range(6))
+        assert len(kinds({section: text}, kind)) == 5, kind
+    coi = " ".join(f"Author {i} declares a competing interest here." for i in range(4))
+    assert len(kinds({"conclusions": coi}, "coi")) == 3
+    designs = (
+        "We ran a cohort study. We ran a case-control study. We ran a cross-sectional study. We ran a case report."
+    )
+    assert len(kinds({"abstract": designs}, "design")) == 3
+    assert kinds({"discussion": "One limitation is n."}, "limitation") == ["One limitation is n."]  # 20 chars
+    assert kinds({"discussion": "Limitations were considerable everywhere."}, "limitation")  # 4 words
+    assert kinds({"discussion": "Limitations remained considerable."}, "limitation") == []  # 3 words
 
 
 # --- landscape ------------------------------------------------------------------------------------------------------
@@ -364,13 +465,25 @@ def test_kg1_unit_13_every_question(built: Path) -> None:
     assert answer(built, "10.1/none", "DESIGN", None) == "NOT_BUILT"
 
 
-def test_kg1_unit_14_mentions_exact(built: Path) -> None:
+def test_kg1_unit_14_mentions_exact(built: Path, tmp_path: Path) -> None:
     """KG1-UNIT-14 MENTIONS matches after the OP5V normaliser (case, dashes) and never a near match (rule 5)."""
     assert ask(built, "MENTIONS", "hba1c").items[0].quote.section == "abstract"  # type: ignore[union-attr]
     assert len(ask(built, "MENTIONS", "chi\u2013square").items) == 1  # en dash folds to hyphen
     assert len(ask(built, "MENTIONS", "adherence").items) >= 4
     assert ask(built, "MENTIONS", "metformine").notFound
     assert ask(built, "MENTIONS", "adherenc").notFound  # inside a word is not a mention
+    assert len(ask(built, "MENTIONS", "Adherence").items) == 6  # one item per sentence
+    text = "Adherence was low. " + " ".join(f"Group {i} reported adherence twice, adherence again." for i in range(25))
+    got = answer_from(tmp_path, {"abstract": "No mention here at all.", "results": text}, "MENTIONS", "adherence")
+    assert len(got.items) == 20  # twice in one sentence counts once and got.items[0].text == "Adherence was low."
+    assert got.items[0].quote.section == "results"  # type: ignore[union-attr]
+
+
+def answer_from(tmp: Path, sections: dict[str, str], q: str, arg: str | None = None) -> CribaAnswer:
+    path = tmp / "one.sqlite3"
+    migrate(path)
+    GraphBuilder(path, fetch=OpenAlex(down=True)).build(article(sections=sections), new_run_id())
+    return ask(path, q, arg)
 
 
 def test_kg1_unit_15_connections(db: Path) -> None:
@@ -405,6 +518,126 @@ def test_kg1_assumed_knowledge(built: Path) -> None:
     assert "abbr:BMI" not in background
     assert any(i.provenance == "landscape" for i in a.items)
     assert all(i.quote is not None for i in a.items if i.provenance == "background")
+    assert {i.text for i in a.items if i.key == "abbr:HbA1c"} == {"HbA1c"}
+
+
+# --- wire contract, limits and stored shape -------------------------------------------------------------------------
+
+
+def test_kg1_sec_01_exact_urls() -> None:
+    """KG1-SEC-01 the three OpenAlex URLs, exactly: identifiers, fixed fields and page sizes, nothing else."""
+    works = "&select=id,doi,display_name,publication_year&per-page="
+    assert ls.record_url("10.1/a b") == (
+        "https://api.openalex.org/works/doi:10.1/a%20b?select=id,doi,topics,referenced_works,related_works,cited_by_count"
+    )
+    assert ls.works_url(["W1", "W2"]) == f"https://api.openalex.org/works?filter=openalex:W1|W2{works}100"
+    assert ls.citing_url("W7") == (f"https://api.openalex.org/works?filter=cites:W7&sort=cited_by_count:desc{works}10")
+    assert ls.works_url(["W1"] * 100)
+    for bad in ([], ["W1"] * 101, ["X1"], ["W1", "10.1/x"]):
+        with pytest.raises(AssertionError):
+            ls.works_url(bad)
+
+
+def test_kg1_unit_09_parsers_skip_malformed() -> None:
+    """KG1-UNIT-09 malformed topics and works are skipped, never fatal; at most 3 topics; a work without a title is
+    named by its id."""
+
+    def t(score: object, sub: dict | None = None) -> dict:
+        return {**topic(), "score": score, **({"subfield": sub} if sub is not None else {})}
+
+    topics = ["x", t(0.9), t(None), t(0.85, {"id": "https://openalex.org/subfields/1"}), t(0.8), t(0.7), t(0.6)]
+    body = {"id": "https://openalex.org/W100", "doi": "https://doi.org/10.1/A", "topics": topics}
+    record = ls.parse_record(ok(body), "10.1/a")
+    assert record is not None and [x.score for x in record.topics] == [0.9, 0.8, 0.7]
+    results = [
+        "x",
+        {"id": "https://openalex.org/W5", "publication_year": "2001"},
+        {"id": "https://openalex.org/W6", "display_name": ""},
+    ]
+    assert ls.parse_works(ok({"results": results})) == [
+        ls.Work(id="W5", title="W5", doi=None, year=None),
+        ls.Work(id="W6", title="W6", doi=None, year=None),
+    ]
+    assert ls.parse_works(ok({})) is None
+
+
+class TwoTopics(OpenAlex):
+    """The best topic listed second: FIELD must follow the score, not the order."""
+
+    def __call__(self, url: str) -> tuple[oh.Answer | oh.Failure, int]:
+        got, n = super().__call__(url)
+        if "/works/doi:" in url and isinstance(got, oh.Answer):
+            body = json.loads(got.body)
+            low = {**topic(), "id": "https://openalex.org/T1", "display_name": "Other topic", "score": 0.4}
+            body["topics"] = [low, topic()]
+            return ok(body), n
+        return got, n
+
+
+def test_kg1_unit_09_stored_shape(db: Path) -> None:
+    """KG1-UNIT-09 node kinds, the paper body, fact ids, citing works' DOI and year, and FIELD from the best topic."""
+    GraphBuilder(db, fetch=TwoTopics(), now=lambda: 0.0).build(article(), new_run_id())
+    with connect(db) as c:
+        kinds = {k for (k,) in c.execute("SELECT DISTINCT kind FROM kg_nodes")}
+        paper = c.execute("SELECT kind, body FROM kg_nodes WHERE id = ?", (f"paper:{DOI}",)).fetchone()
+        facts = [
+            (d, json.loads(b)["kind"])
+            for d, b in c.execute("SELECT dst, body FROM kg_edges WHERE rel = 'FACT' ORDER BY rowid")
+        ]
+    assert kinds == {"paper", "design", "method", "abbreviation", "topic", "subfield", "field", "domain", "work"}
+    body = json.loads(paper[1])
+    assert (
+        paper[0] == "paper" and body["builtAt"] == "1970-01-01T00:00:00.000Z" and body["lexicon"] == ex.LEXICON_VERSION
+    )
+    assert [d for d, _ in facts] == [f"fact:{k}:{n}" for n, (_, k) in enumerate(facts, 1)]
+    cited = ask(db, "CITED_BY").items[0].source
+    assert cited is not None and (cited.doi, cited.year) == ("10.5555/w50", 2000)
+    assert ask(db, "FIELD").items[-1].text == "Diabetes Management and Adherence"
+
+
+def test_kg1_api_02_abstract_text() -> None:
+    """KG1-API-02 an OpenAlex abstract becomes an abstract-only ArticleText with the other sections missing."""
+    from biovidgen.graph.build import abstract_text
+    from biovidgen.scholarly.contracts import Article
+
+    got = abstract_text(Article.model_construct(doi=DOI, abstract="We studied 40 adults."))
+    assert got.source == "abstract_only" and list(got.sections) == ["abstract"] and got.usable
+    assert got.missing == list(ex.ORDER[1:]) and not got.truncated and got.headingsVersion == "openalex"
+    empty = abstract_text(Article.model_construct(doi=DOI, abstract=None))
+    assert empty.sections == {} and not empty.usable and empty.missing == list(ex.ORDER)
+
+
+def test_kg1_unit_13_argument_limits(built: Path) -> None:
+    """KG1-UNIT-13 ABBREVIATION and MENTIONS need an argument of at most 100 characters."""
+    assert answer(built, DOI, "MENTIONS", None) == "BAD_QUESTION"
+    assert isinstance(answer(built, DOI, "MENTIONS", "x" * 100), CribaAnswer)
+    assert answer(built, DOI, "MENTIONS", "x" * 101) == "BAD_QUESTION"
+
+
+def test_kg1_unit_16_abbreviation_case(tmp_path: Path) -> None:
+    """KG1-UNIT-16 the exact spelling wins over a case-insensitive match; the case-insensitive one is the fallback."""
+    secs = {"methods": "We measured HbA1c and HBA1C in 40 patients."}
+    assert answer_from(tmp_path, secs, "ABBREVIATION", "HBA1C").items[0].key == "HBA1C"
+    (tmp_path / "one.sqlite3").unlink()
+    assert answer_from(tmp_path, secs, "ABBREVIATION", "hba1c").items[0].key == "HbA1c"
+
+
+def test_kg1_unit_15_shared_kinds_and_cap(db: Path) -> None:
+    """KG1-UNIT-15 every kind of shared node is named; at most 20 connected papers, the most shared first."""
+    b = GraphBuilder(db, fetch=OpenAlex())
+    b.build(article(), new_run_id())
+    b.build(article(OTHER), new_run_id())
+    text = ask(db, "CONNECTIONS").items[0].text
+    for kind in ("(cita)", "(tema)", "(diseño)", "(método)", "(sigla)"):
+        assert kind in text, kind
+    parts = text.split("; ")
+    assert all(re.fullmatch(r".+ \((cita|tema|diseño|método|sigla)\)", x) for x in parts), parts
+    assert {"BMI (sigla)", "HbA1c (sigla)"} <= set(parts)  # defined and assumed abbreviations both connect
+    down = GraphBuilder(db, fetch=OpenAlex(down=True))
+    for i in range(21):
+        down.build(article(f"10.1234/kg.n{i}", {"methods": "We used logistic regression."}), new_run_id())
+    keys = [i.key for i in ask(db, "CONNECTIONS").items]
+    assert len(keys) == 20 and keys[0] == OTHER
 
 
 # --- properties -----------------------------------------------------------------------------------------------------
@@ -459,8 +692,13 @@ VERDICTS = re.compile(
 
 def test_kg1_prop_02_no_verdicts(built: Path) -> None:
     """KG1-PROP-02 outside quoted paper sentences no answer carries a verdict or 'not retracted' (rules 6 and 10)."""
-    for q, text in QUESTIONS.items():
-        assert not VERDICTS.search(text)
+    locales = Path(__file__).parents[2] / "extension" / "public" / "_locales"
+    for lang in ("es", "en"):
+        messages = json.loads((locales / lang / "messages.json").read_text("utf-8"))
+        shown = [v["message"] for k, v in messages.items() if k.startswith("criba")]
+        assert len(shown) >= len(QUESTIONS)
+        assert not [t for t in shown if VERDICTS.search(t)], lang
+    for q in QUESTIONS:
         a = ask(built, q, "BMI" if q in ("ABBREVIATION", "MENTIONS") else None)
         for i in a.items:
             if i.provenance != "paper":
@@ -494,13 +732,14 @@ def test_kg1_sec_02_only_build_writes() -> None:
 
 
 def test_kg1_sec_03_api_01_routes(settings: Settings, token: str) -> None:
-    """KG1-SEC-03 KG1-API-01 both routes need the token; build, ask, bad DOI, bad question and unbuilt paper."""
+    """KG1-SEC-03 KG1-API-01 both routes need the token; ask (built from the abstract first), build, bad DOI,
+    bad question, bad body."""
     client = TestClient(create_app(settings, fetch=OpenAlex()), base_url=BASE)
     body = article().model_dump()
     assert client.post("/api/v1/graph", json=body, headers={"Origin": EXT_ORIGIN}).status_code == 401
     assert client.get(f"/api/v1/criba?doi={DOI}&q=DESIGN", headers={"Origin": EXT_ORIGIN}).status_code == 401
     h = {"Origin": EXT_ORIGIN, "X-BVG-Token": token}
-    assert client.get(f"/api/v1/criba?doi={DOI}&q=DESIGN", headers=h).json() == {"error": "NOT_BUILT"}
+    assert client.get(f"/api/v1/criba?doi={DOI}&q=DESIGN", headers=h).json()["textSource"] == "abstract_only"
     r = client.post("/api/v1/graph", json=body, headers=h)
     assert r.status_code == 200 and r.json()["doi"] == DOI and r.json()["landscape"] == "ok"
     r = client.get(f"/api/v1/criba?doi={DOI}&q=DESIGN", headers=h)
@@ -512,6 +751,34 @@ def test_kg1_sec_03_api_01_routes(settings: Settings, token: str) -> None:
     bad = dict(body, doi_norm="not a doi")
     assert client.post("/api/v1/graph", json=bad, headers=h).status_code == 400
     assert client.post("/api/v1/graph", json={"x": 1}, headers=h).status_code == 422
+
+
+def test_kg1_api_02_built_from_the_abstract(settings: Settings, token: str) -> None:
+    """KG1-API-02 asking about a paper never built builds it from the OpenAlex abstract (only the DOI goes out);
+    full text sent later replaces it; a DOI OpenAlex does not know is 404."""
+    fake = OpenAlex()
+    client = TestClient(create_app(settings, fetch=fake), base_url=BASE)
+    h = {"Origin": EXT_ORIGIN, "X-BVG-Token": token}
+    r = client.get(f"/api/v1/criba?doi={FRESH}&q=DESIGN", headers=h)
+    assert r.status_code == 200, r.json()
+    assert r.json()["textSource"] == "abstract_only" and r.json()["items"][0]["key"] == "rct"
+    assert client.get(f"/api/v1/criba?doi={FRESH}&q=SAMPLE", headers=h).json()["items"][0]["key"] == "120"
+    asked = len(fake.urls)
+    client.get(f"/api/v1/criba?doi={FRESH}&q=GAP", headers=h)
+    assert len(fake.urls) == asked  # built once
+    client.post("/api/v1/graph", json=article(FRESH).model_dump(), headers=h)
+    assert client.get(f"/api/v1/criba?doi={FRESH}&q=DESIGN", headers=h).json()["textSource"] == "oa_xml"
+    assert client.get(f"/api/v1/criba?doi={MISSING}&q=DESIGN", headers=h).status_code == 404
+
+
+def test_kg1_con_01_snapshot_is_current(built: Path) -> None:
+    """KG1-CON-01 the answers the extension tests against are what this backend sends for the same paper."""
+    snapshot = json.loads(SNAPSHOT.read_text("utf-8"))
+    for name, body in snapshot.items():
+        assert CribaAnswer.model_validate(body)
+        if name in QUESTIONS:
+            arg = "HbA1c" if name == "ABBREVIATION" else None
+            assert ask(built, name, arg).model_dump(mode="json") == body, name
 
 
 def test_kg1_mig_01_from_v4(tmp_path: Path) -> None:
@@ -537,6 +804,33 @@ def test_kg1_obs_01_log(db: Path) -> None:
     rows = [r for r in recent(db, 10) if r.op == "KG1.build"]
     assert len(rows) == 1 and rows[0].run_id == run and rows[0].outcome == "ok"
     assert rows[0].sizes is not None and rows[0].sizes["facts"] > 0 and rows[0].sizes["landscape_ok"] == 1
+    got = ex.extract(article())
+    assert rows[0].sizes == {
+        "facts": len(got.facts),
+        "defined": len(got.defined),
+        "assumed": len(got.assumed_abbreviations),
+        "landscape_ok": 1,
+        "edges": rows[0].sizes["edges"],
+        "calls": 3,  # record, one list of works, citing works
+    }
+    with connect(db) as c:
+        assert rows[0].sizes["edges"] == c.execute("SELECT count(*) FROM kg_edges").fetchone()[0]
+
+
+def test_kg1_obs_01_store_failure(db: Path) -> None:
+    """KG1-OBS-01 a store failure is logged as STORE_FAILED and the summary says not saved; time is in milliseconds."""
+
+    def slow(url: str) -> tuple[oh.Answer | oh.Failure, int]:
+        time.sleep(0.005)
+        return "NETWORK", 1
+
+    with connect(db) as c:
+        c.execute("DROP TABLE kg_edges")
+    s = GraphBuilder(db, fetch=slow).build(article(), new_run_id())
+    assert not s.saved
+    row = next(r for r in recent(db, 10) if r.op == "KG1.build")
+    assert (row.outcome, row.error_code) == ("error", "STORE_FAILED")
+    assert 5 <= row.duration_ms < 60_000
 
 
 def long_paper(i: int) -> ArticleText:

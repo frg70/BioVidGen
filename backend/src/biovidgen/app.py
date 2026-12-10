@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from . import __version__
 from .config import Settings
 from .db import migrate
-from .graph.build import GraphBuilder
+from .graph.build import GraphBuilder, abstract_text
 from .graph.criba import answer as criba_answer
 from .log import LogEntry, append, is_run_id, new_run_id
 from .scholarly import http
@@ -95,11 +95,18 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
         return JSONResponse(summary.model_dump(mode="json"))
 
     @app.get("/api/v1/criba")
-    def criba(doi: str = "", q: str = "", arg: str | None = None) -> JSONResponse:
-        """KG1: answers one criba question from the stored graph. Reads only."""
+    def criba(request: Request, doi: str = "", q: str = "", arg: str | None = None) -> JSONResponse:
+        """KG1: answers one criba question from the stored graph. A paper never built is built first from its
+        OpenAlex abstract (OP3; only the DOI goes out); full text sent to POST /api/v1/graph replaces it."""
         if not DOI.fullmatch(doi):
             return JSONResponse({"error": "BAD_DOI"}, status_code=400)
         result = criba_answer(settings.db_path, doi, q, arg)
+        if result == "NOT_BUILT":
+            resolved = resolver.resolve(doi, request.state.run_id)
+            if isinstance(resolved, str):
+                return JSONResponse({"error": resolved}, status_code=ARTICLE_ERRORS[resolved])
+            graph.build(abstract_text(resolved.article), request.state.run_id)
+            result = criba_answer(settings.db_path, doi, q, arg)
         if isinstance(result, str):
             return JSONResponse({"error": result}, status_code=404 if result == "NOT_BUILT" else 400)
         return JSONResponse(result.model_dump(mode="json"))

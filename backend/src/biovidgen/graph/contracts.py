@@ -45,6 +45,7 @@ class CribaAnswer(_Model):
     items: list[Item]
     notFound: bool  # "no se encontró en el texto disponible", never "does not exist"
     landscape: Landscape
+    textSource: Literal["dom", "oa_xml", "pdfjs", "abstract_only"]  # abstract_only: built from the OpenAlex abstract
 
 
 class BuildSummary(_Model):

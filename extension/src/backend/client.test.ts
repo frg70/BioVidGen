@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import PLOS from '../../fixtures/backend/resolved-plos.json';
 import SPM from '../../fixtures/backend/resolved-spm.json';
 import CHECKS from '../../fixtures/backend/status-checks.json';
+import CRIBA from '../../fixtures/backend/criba-answers.json';
+import { CribaAnswerSchema } from '../contracts/criba';
 import { ResolvedSchema } from '../contracts/article';
 import { createHttp } from '../core/http';
 import { createLimiterRegistry, sleep } from '../core/limiter';
@@ -16,13 +18,14 @@ const HEALTH = 'http://127.0.0.1:8765/health';
 const STATUS = 'http://127.0.0.1:8765/api/v1/status';
 const ARTICLE = 'http://127.0.0.1:8765/api/v1/article?doi=';
 const CHECK = 'http://127.0.0.1:8765/api/v1/status-check?doi=';
+const CRIBA_URL = 'http://127.0.0.1:8765/api/v1/criba?';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 type Call = { url: string; init: RequestInit };
 
 /** Answers like the real backend: refuses a CORS fetch when `origin` is off, and checks the token. */
 function setup(
-  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response } = {},
+  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response; cribaBody?: () => Response } = {},
 ) {
   const calls: Call[] = [];
   const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -37,6 +40,7 @@ function setup(
     if (token !== (opts.validToken ?? TOKEN)) return json({ error: 'UNAUTHORIZED' }, 401);
     if (url.startsWith(ARTICLE)) return opts.articleBody?.() ?? json(PLOS);
     if (url.startsWith(CHECK)) return opts.checkBody?.() ?? json(CHECKS.retraction);
+    if (url.startsWith(CRIBA_URL)) return opts.cribaBody?.() ?? json(CRIBA.DESIGN);
     return json({ paired: true });
   }) as typeof globalThis.fetch;
   const http = createHttp({
@@ -216,6 +220,44 @@ describe('backend client: status check (OP12)', () => {
     }
     expect(code(await setup({ stored: TOKEN, off: true }).client.statusCheck('10.1/x', newRunId()))).toBe('BACKEND_OFF');
     expect(code(await setup({ stored: 'nope' }).client.statusCheck('10.1/x', newRunId()))).toBe('UNPAIRED');
+  });
+});
+
+describe('backend client: criba (KG1)', () => {
+  it('KG1-CON-02 every recorded backend answer parses, with its provenance', () => {
+    for (const [name, body] of Object.entries(CRIBA)) expect(CribaAnswerSchema.safeParse(body).success, name).toBe(true);
+  });
+
+  it('KG1-SEC-04 criba() sends the backend the DOI, the question and its argument, with the token and run id, nothing else', async () => {
+    const { client, calls } = setup({ stored: TOKEN, cribaBody: () => json(CRIBA.ABBREVIATION) });
+    const run = newRunId();
+    const doi = '10.1234/kg.a1';
+    const result = await client.criba(doi, 'ABBREVIATION', run, 'HbA1c');
+    expect(result.ok && result.value.items[0]?.provenance).toBe('background');
+    expect(calls).toHaveLength(1);
+    const url = new URL(calls[0]?.url ?? '');
+    expect([url.host, url.pathname, [...url.searchParams.entries()]]).toEqual(['127.0.0.1:8765', '/api/v1/criba', [['doi', doi], ['q', 'ABBREVIATION'], ['arg', 'HbA1c']]]);
+    expect(calls[0]?.init.body).toBeUndefined();
+    const headers = new Headers(calls[0]?.init.headers);
+    expect([headers.get('X-BVG-Token'), headers.get('X-BVG-Run-Id')]).toEqual([TOKEN, run]);
+    const plain = setup({ stored: TOKEN });
+    await plain.client.criba(doi, 'DESIGN', run);
+    expect([...new URL(plain.calls[0]?.url ?? '').searchParams.keys()]).toEqual(['doi', 'q']);
+  });
+
+  it('KG1-RES-01 failures and answers that break the contract are codes, never an answer', async () => {
+    const cases: Array<[() => Response, string]> = [
+      [() => json({ error: 'UPSTREAM_DOWN' }, 503), 'UPSTREAM_DOWN'],
+      [() => json({ error: 'NOT_FOUND' }, 404), 'NOT_FOUND'],
+      [() => json({ error: 'BAD_QUESTION' }, 400), 'UPSTREAM_INVALID'],
+      [() => json({ ...CRIBA.DESIGN, items: [{ ...CRIBA.DESIGN.items[0], provenance: 'verdict' }] }), 'UPSTREAM_INVALID'],
+      [() => new Response('{'), 'UPSTREAM_INVALID'],
+    ];
+    for (const [cribaBody, expected] of cases) {
+      const { client } = setup({ stored: TOKEN, cribaBody });
+      expect(code(await client.criba('10.1/x', 'DESIGN', newRunId())), expected).toBe(expected);
+    }
+    expect(code(await setup({ stored: 'nope' }).client.criba('10.1/x', 'DESIGN', newRunId()))).toBe('UNPAIRED');
   });
 });
 

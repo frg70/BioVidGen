@@ -184,3 +184,61 @@ test('OP12-RES-03 when nothing could be checked the panel says so, never a clean
   await expect(status.getByText('No se pudo comprobar si hay retractaciones o avisos. Inténtalo más tarde.')).toBeVisible();
   await expect(status.getByText(/No se encontró retractación/)).toHaveCount(0);
 });
+
+const CRIBA = JSON.parse(readFileSync(fileURLToPath(new URL('../../fixtures/backend/criba-answers.json', import.meta.url)), 'utf8')) as Record<
+  string,
+  Record<string, unknown>
+>;
+
+test('KG1-E2E-01 KG1-A11Y-01 criba: nothing is asked until the student picks a question; each answer says where it comes from', async ({
+  context,
+  extensionId,
+  serviceWorker,
+  pages,
+  backend,
+  egress,
+}) => {
+  const [article] = syntheticArticles(1);
+  if (!article) throw new Error('no fixture');
+  pages.set(article.path, article.html);
+  backend.state = 'on';
+  backend.token = TOKEN;
+  const doi = '10.1234/kg.a1';
+  for (const q of ['DESIGN', 'ASSUMED', 'COI']) backend.cribas.set(`${doi}|${q}`, { ...CRIBA[q === 'COI' ? 'COI_NOT_FOUND' : q], doi });
+  backend.cribas.set(`${doi}|ABBREVIATION`, { ...CRIBA.ABBREVIATION, doi });
+  await paired(serviceWorker);
+  const panel = await openPanel(context, extensionId);
+  await openPaper(context, `https://${FIXTURE_HOST}${article.path}`);
+  const field = panel.getByLabel('¿Conoces el DOI? Escríbelo o pégalo aquí');
+  await field.fill(doi);
+  await field.press('Enter');
+
+  const criba = panel.getByRole('region', { name: 'Criba: preguntas sobre el artículo' });
+  await expect(criba).toBeVisible();
+  const asked = () => egress.filter((r) => new URL(r.url).pathname === '/api/v1/criba').map((r) => new URL(r.url).searchParams.get('q'));
+  expect(asked()).toEqual([]);
+
+  const answer = criba.getByRole('status');
+  await criba.getByRole('button', { name: '¿Qué tipo de estudio es?' }).click();
+  await expect(answer.getByRole('heading')).toHaveText('¿Qué tipo de estudio es?');
+  await expect(answer.getByText('randomized controlled trial')).toBeVisible();
+  await expect(answer.getByText('Del artículo, resumen')).toBeVisible();
+  await expect(answer.locator('blockquote')).toContainText('We conducted a randomised controlled trial');
+
+  await criba.getByRole('button', { name: '¿Qué conocimientos previos asume?' }).click();
+  await expect(answer.getByText('Conocimiento previo, no del artículo').first()).toBeVisible();
+  await expect(answer.getByText(/Panorama \(OpenAlex\)/).first()).toBeVisible();
+
+  await criba.getByRole('button', { name: '¿Declaran conflictos de interés?' }).focus();
+  await panel.keyboard.press('Enter');
+  await expect(answer.getByText('No se encontró en el texto disponible.')).toBeVisible();
+
+  await criba.getByLabel('Sigla o término').fill('HbA1c');
+  await criba.getByRole('button', { name: '¿Qué significa?' }).click();
+  await expect(answer.getByText('No se define en el artículo.')).toBeVisible();
+
+  await expect(criba.locator('script, img, iframe')).toHaveCount(0);
+  expect(asked()).toEqual(['DESIGN', 'ASSUMED', 'COI', 'ABBREVIATION']);
+  const sent = egress.filter((r) => new URL(r.url).pathname === '/api/v1/criba');
+  expect(sent.every((r) => !r.postData && new URL(r.url).searchParams.get('doi') === doi)).toBe(true);
+});

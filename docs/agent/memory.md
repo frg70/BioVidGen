@@ -67,9 +67,12 @@ Update this file at the end of every working session, in the same PR as the work
   - owner's request 2026-12-10: one graph that joins the Criba fields (v1 `ScreeningReport`) and the Mapa citation graph (v1 OP7); "criba" = asking questions over it; know what a paper contributes and what it assumes;
   - rules + `lexicon.json` cues (en, es) pull design, n candidates, methods, conflict of interest, the authors' gap/aim/contribution/limitation sentences and abbreviations, each with its sentence; OpenAlex by IDs only adds topic path, cited, related and citing works; 16 fixed questions; CONNECTIONS joins papers built on this machine;
   - `POST /api/v1/graph` (ArticleText), `GET /api/v1/criba`; migration 5 (`kg_nodes`, `kg_edges`; only `graph/build.py` writes);
-  - 27 KG1 tests, 1,923 backend; catalog KG1 26/29 (open: practice HYP rows, measured);
+  - 41 KG1 tests, 1,938 backend; catalog KG1 33/37 (open: practice HYP rows, measured; MUT-01 is the runner);
+  - mutation 94.3% (target 80%, nightly); first run 68.9% found untested section routes, caps, bounds, URLs and stored shape, and dead code (removed); survivors mostly in `long_form` (see runbook);
   - practice set (11 CC-BY papers, Europe PMC, kept outside the repo in `Documents/BioVidGen/practice-papers`): design 9/11 among items (8/11 first), n 8/11, gap or aim 9/11; landscape 11/11; build ~1 s (OpenAlex);
-  - not done: LLM free-form questions (option B changes rule 7: owner), panel view (needs OP4), mutation unit for `graph/`, Zod mirror.
+  - panel: Criba section asks on demand; a new paper is built from its OpenAlex abstract until OP4 sends full text; 176 unit, 32 e2e;
+  - also fixed: licence gate read `(A OR B) AND C` as `A OR (B AND C)` (now a parser; tests added);
+  - not done: LLM free-form questions (option B changes rule 7: owner).
 - [ ] **Next:** OP4 Text (DOM only) → OP5 stub → OP13 Export.
 - [ ] VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel skeleton.
 - [ ] **P0 exit:**
@@ -225,6 +228,8 @@ Append as you find them, one line each, with the date.
 - 2026-12-10: JATS section titles are often numbered ("2. Materials and Methods"); matching titles by prefix dropped whole sections until the number was stripped. OP4 will meet the same.
 - 2026-12-10: Europe PMC REST search answers 500 or times out on some queries (`resultType=core` with `sort` timed out at 30 s); `lite` without sort works.
 - 2026-12-10: Regex alternations with `(?<!\w)` and no literal prefix are tried at every position: 50 cue patterns over a 60 KB paper took 0.7 s. A substring pre-check on each cue's longest word took it to ~25 ms.
+- 2026-12-10: `mutation_run.py` printed survivors to a cp1252 console and crashed on the first non-Latin-1 one after an hour's run; stdout now uses `backslashreplace`, and `--file` reruns one file.
+- 2026-12-10: OP5V-PERF-01 ran at p95 218-243 ms (usual 40-56) with VS Code, Firefox and Docker busy; KG1-PERF-01/02 failed with it. Compare in one process before calling a regression.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
