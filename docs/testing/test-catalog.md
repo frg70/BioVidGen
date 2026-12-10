@@ -466,6 +466,39 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | OP12-OBS-01 | OBS | log entry | completeness, sources ok/failed, budget used, durationMs | PR |
 | OP12-A11Y-01 | A11Y | chips & badges | text + icon; `aria-label` holds the full status sentence; badges not a keyboard trap on host page | PR |
 
+### KG1 · Paper knowledge graph and criba questions (DETERMINISTIC, backend; ADR-0012 A, added 2026-12-10)
+| ID | Type | Variant | Given → Expected | Gate |
+|---|---|---|---|---|
+| KG1-HYP-01 | HYP | design found, practice set | right design in ≥ 9 of 12 CC-BY papers of 12 study types. **2026-12-10: 9/11 among items, 8/11 first item** | SPIKE |
+| KG1-HYP-02 | HYP | sample size | right n among ≤ 5 candidates in ≥ 8 of 12. **2026-12-10: 8/11** | SPIKE |
+| KG1-HYP-03 | HYP | gap or aim | at least one right sentence in ≥ 9 of 12. **2026-12-10: 9/11** | SPIKE |
+| KG1-UNIT-01 | UNIT | sentences | split on `.!?` + capital and on newlines; not after `et al.`, `e.g.`, `Fig.`, `vs.`; offsets slice the text | PR |
+| KG1-UNIT-02 | UNIT | design, specific first | "meta-analysis of cohort studies" → meta-analysis only; "randomised controlled trial" → RCT; none → notFound | PR |
+| KG1-UNIT-03 | UNIT | Spanish cues | "ensayo clínico aleatorizado", "estudio transversal", "conflicto de intereses", "el objetivo de este estudio" | PR |
+| KG1-UNIT-04 | UNIT | sample size | `n = 1,204`, "342 patients", "120 pacientes"; years and percentages ignored; ≤ 5 candidates | PR |
+| KG1-UNIT-05 | UNIT | methods | Cox, logistic regression, Kaplan–Meier, chi-square, t-test, Mann–Whitney, ANOVA → method nodes with sentence | PR |
+| KG1-UNIT-06 | UNIT | gap, aim, contribution, limitation | cue sentences from the right sections, in section order, ≤ 5 each | PR |
+| KG1-UNIT-07 | UNIT | conflict of interest | statement found in any section; none → notFound ("no se encontró en el texto disponible") | PR |
+| KG1-UNIT-08 | UNIT | abbreviations | "body mass index (BMI)" → DEFINES; "HbA1c" used, never expanded → ASSUMES; roman numerals ignored | PR |
+| KG1-UNIT-09 | UNIT | landscape parse | recorded OpenAlex record → topic › subfield › field › domain, CITES / RELATED / CITED_BY works with DOI and year | PR |
+| KG1-UNIT-10 | UNIT | landscape down | OpenAlex fails → facts stored, `landscape = unavailable`, landscape questions notFound with that state | PR |
+| KG1-UNIT-11 | UNIT | rebuild | building the same paper twice leaves the same edges; shared nodes kept | PR |
+| KG1-UNIT-12 | UNIT | call budget | 1 single-record call + ≤ 3 list calls for 150 references | PR |
+| KG1-UNIT-13 | UNIT | every question | each id answers with its provenance; unknown id → BAD_QUESTION; unbuilt DOI → NOT_BUILT | PR |
+| KG1-UNIT-14 | UNIT | MENTIONS | finds the term after the OP5V normaliser (case, dashes, NFKC); never a near match (rule 5) | PR |
+| KG1-UNIT-15 | UNIT | CONNECTIONS | two stored papers sharing a cited work and a method → both shares listed; a paper never connects to itself | PR |
+| KG1-UNIT-16 | UNIT | ABBREVIATION | defined → expansion + sentence; undefined → "no se define en el artículo" + first-use sentence, provenance background | PR |
+| KG1-PROP-01 | PROP | offsets | for generated texts (astral characters included), every quote's UTF-16 offsets slice its section to the quote text | PR |
+| KG1-PROP-02 | PROP | no verdicts | no answer text outside quotes contains a verdict word (es, en) or "no retractado" / "not retracted" | PR |
+| KG1-SEC-01 | SEC | rule 1 | every landscape URL is api.openalex.org with only a DOI or W ids; paper text never appears in a URL | PR |
+| KG1-SEC-02 | SEC | rule 4 | only `graph/build.py` writes `kg_nodes` / `kg_edges` | PR |
+| KG1-SEC-03 | SEC | guard | both routes need the token and an allowed Origin | PR |
+| KG1-API-01 | INT | routes | POST /api/v1/graph → 200 summary; GET /api/v1/criba → 200 / 400 BAD_DOI / 400 BAD_QUESTION / 404 NOT_BUILT | PR |
+| KG1-MIG-01 | MIG | migration 5 | a v4 database migrates; old rows kept | PR |
+| KG1-OBS-01 | OBS | log | one `KG1.build` row per build with run id and counts only | PR |
+| KG1-PERF-01 | PERF | build | p95 ≤ 200 ms on a 60 KB paper, landscape stubbed | PR |
+| KG1-PERF-02 | PERF | criba | p95 ≤ 50 ms with 200 papers stored | PR |
+
 ### OP4 · Acquire & segment text (DETERMINISTIC)
 | ID | Type | Variant | Given → Expected | Gate |
 |---|---|---|---|---|
