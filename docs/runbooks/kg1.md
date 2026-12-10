@@ -1,6 +1,6 @@
 # Runbook: KG1 Paper knowledge graph and criba questions
 
-Owner: dev lead. Decision: ADR-0012 (Proposed; option A built). Code: `backend/src/biovidgen/graph/` (`extract.py` rules, `lexicon.json` cues, `landscape.py` OpenAlex, `build.py` the only writer, `criba.py` questions); panel `extension/entrypoints/sidepanel/criba.tsx`, client `extension/src/backend/client.ts` (`criba`), contract `extension/src/contracts/criba.ts`, strings `cribaQ_*` and `criba*` in `_locales`. Plan: `docs/impl-plans/op/KG1-paper-graph.md` (delta D39). Tests: `backend/tests/test_kg1.py`. Practice: `backend/scripts/practice_kg.py`.
+Owner: dev lead. Decision: ADR-0012 (accepted 2026-12-10, option A; free-form questions: ADR-0013, Proposed). Code: `backend/src/biovidgen/graph/` (`extract.py` rules, `lexicon.json` cues, `landscape.py` OpenAlex, `build.py` the only writer, `criba.py` questions); panel `extension/entrypoints/sidepanel/criba.tsx`, client `extension/src/backend/client.ts` (`criba`), contract `extension/src/contracts/criba.ts`, strings `cribaQ_*` and `criba*` in `_locales`. Plan: `docs/impl-plans/op/KG1-paper-graph.md` (delta D39). Tests: `backend/tests/test_kg1.py`. Practice: `backend/scripts/practice_kg.py`.
 
 ## What it does
 `POST /api/v1/graph` takes the paper's text (`ArticleText`, the OP4 contract) and builds its part of one local graph:

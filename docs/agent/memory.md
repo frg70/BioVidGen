@@ -63,7 +63,7 @@ Update this file at the end of every working session, in the same PR as the work
   - live: 7 DOIs classified right (retraction, notice, EoC, clean, preprint, withdrawn, Genome Research); check p50 0.52 s, max 1.68 s;
   - mutation 98.6% (target 90%); first run 80% and second 95.7% found real gaps (another-DOI Crossref answers, untyped notices, sort keys), tests added, code unchanged. 2 equivalent survivors;
   - found and fixed a shared cost: a new TLS context per fetch cost ~0.6 s on Windows (OP3 too); one per process now.
-- [x] **KG1 paper knowledge graph and criba questions** on `feat/kg1-paper-graph`, in the backend (`graph/`; ADR-0012 **Proposed**, option A built for the owner to judge; delta D39 proposed):
+- [x] **KG1 paper knowledge graph and criba questions** on `feat/kg1-paper-graph`, in the backend (`graph/`; ADR-0012 **accepted** 2026-12-10, option A; delta D39 accepted, its `declarations` section still open):
   - owner's request 2026-12-10: one graph that joins the Criba fields (v1 `ScreeningReport`) and the Mapa citation graph (v1 OP7); "criba" = asking questions over it; know what a paper contributes and what it assumes;
   - rules + `lexicon.json` cues (en, es) pull design, n candidates, methods, conflict of interest, the authors' gap/aim/contribution/limitation sentences and abbreviations, each with its sentence; OpenAlex by IDs only adds topic path, cited, related and citing works; 16 fixed questions; CONNECTIONS joins papers built on this machine;
   - `POST /api/v1/graph` (ArticleText), `GET /api/v1/criba`; migration 5 (`kg_nodes`, `kg_edges`; only `graph/build.py` writes);
@@ -72,7 +72,7 @@ Update this file at the end of every working session, in the same PR as the work
   - practice set (11 CC-BY papers, Europe PMC, kept outside the repo in `Documents/BioVidGen/practice-papers`): design 9/11 among items (8/11 first), n 8/11, gap or aim 9/11; landscape 11/11; build ~1 s (OpenAlex);
   - panel: Criba section asks on demand; a new paper is built from its OpenAlex abstract until OP4 sends full text; 176 unit, 32 e2e;
   - also fixed: licence gate read `(A OR B) AND C` as `A OR (B AND C)` (now a parser; tests added);
-  - not done: LLM free-form questions (option B changes rule 7: owner).
+  - not done: LLM free-form questions: ADR-0013 (Proposed) drafts a rule 7 amendment (one bounded evidence pack per question); no code before OP5, OP5V, S1 and S5.
 - [ ] **Next:** OP4 Text (DOM only) → OP5 stub → OP13 Export.
 - [ ] VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel skeleton.
 - [ ] **P0 exit:**
@@ -156,7 +156,8 @@ Format: fact (date, source).
 | 0009 | Proposed (pending S6) | Build OP12 ourselves; Citicious as reference only. |
 | 0011 | **Accepted** 2026-11-05 | Paper detection reads only a fixed list of 14 publishers. On-click access failed its Chrome test and is out. |
 | 0010 | **Accepted** 2026-11-05 | One local Python backend (FastAPI + SQLite, 127.0.0.1) shared by the extension (thin client) and a local web app. Amends 0006. |
-| 0012 | **Proposed** 2026-12-10 | Paper knowledge graph (Mapa + Criba): rules + OpenAlex ids, fixed questions (A, built on a branch); LLM free-form questions (B) need a rule 7 change: owner decides. |
+| 0012 | **Accepted** 2026-12-10 | Paper knowledge graph (Mapa + Criba): rules + OpenAlex ids, 16 fixed questions (option A). |
+| 0013 | Proposed 2026-12-10 | Free-form criba questions by the LLM: one deterministic evidence pack per question, within one section's budget, claims checked by OP5V. Amends rule 7; owner decides. Not before OP5, S1, S5. |
 | 0001, 0002 | Superseded by 0006 | |
 | 0005 | Withdrawn | |
 
@@ -233,7 +234,7 @@ Append as you find them, one line each, with the date.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
-- 2026-12-10: Owner asked for a graph that shows what a paper contributes and what it assumes, with criba = questions over it, then set the goal "finish the complete implementation". Found the fields in the v1 process map (Criba `ScreeningReport`, Mapa `CitationGraph`). ADR-0012 (Proposed), plan, catalog rows, D39. Built KG1 test-first (red: collection error → green). Practice run on 11 CC-BY papers found 4 real causes of misses (numbered headings, en dash, headings as statements, n order); fixed with tests. LLM free-form Q&A left for the owner (rule 7).
+- 2026-12-10: Owner asked for a graph that shows what a paper contributes and what it assumes, with criba = questions over it, then set the goal "finish the complete implementation". Found the fields in the v1 process map (Criba `ScreeningReport`, Mapa `CitationGraph`). ADR-0012 (Proposed), plan, catalog rows, D39. Built KG1 test-first (red: collection error → green). Practice run on 11 CC-BY papers found 4 real causes of misses (numbered headings, en dash, headings as statements, n order); fixed with tests. LLM free-form Q&A left for the owner (rule 7). Mutation 68.9% → 94.3% (tests added, dead code removed). Owner accepted ADR-0012 A and asked for the rule 7 draft (ADR-0013).
 - 2026-12-05: OP12 panel path. Owner decided the four `[decide]` items (D38). Built test-first in the backend (red: collection error → 43 green), then the panel chip. First mutation run 80% found untested `date-parts`, `partial_retraction`, withdrawal cancelled by reinstatement, same-day ordering, caps; tests added, code unchanged. KPI-04 sample showed Crossref's openRxiv move.
 - 2026-11-07: Merge of PR #2 refused to the agent (needs the owner). PR #3 opened for BE1, CI green. OP3 spike: H1 and H3 pass, H2 fails; owner approved OpenAlex only (D36). OP3 built test-first in the backend, then the panel header.
 - 2026-11-06 (h): Owner approved deleting `app/`, the PR and step 3. PR #2 opened; first CI run failed on Linux locale, fixed, green. BE1 built test-first; real-browser check caught nothing, but self-review found 2 keyboard bugs (tests first).

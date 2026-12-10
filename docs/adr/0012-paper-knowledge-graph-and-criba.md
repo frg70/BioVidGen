@@ -1,6 +1,6 @@
 # ADR-0012: A paper knowledge graph (Mapa + Criba) in the local backend
 
-Status: **Proposed** (2026-12-10). Part A is built on `feat/kg1-paper-graph` for the owner to judge; part B is not built and needs the owner's decision because it changes rule 7.
+Status: **Accepted** (2026-12-10, owner), option A. A is built on `feat/kg1-paper-graph`. B moved to ADR-0013 (Proposed), because it changes rule 7. C rejected.
 
 ## Context
 The owner wants students to understand a paper, not only read its summary: what the paper adds to its field, what knowledge it assumes, and answers to questions about it that draw on both the paper and its field. "Criba" is now the act of asking questions over that combined knowledge. The fields come from the v1 process map: Criba's `ScreeningReport` (study design, sample size, statistics reported, conflicts of interest, each with a verbatim sentence) and Mapa's `CitationGraph` (OP7, deterministic, OpenAlex citations).
@@ -26,7 +26,7 @@ Drivers:
 | C. GraphRAG-style (LLM builds the graph, embeddings for retrieval) | An LLM extracts entities and relations from every chunk; a local embedding model indexes them | Richer graph, semantic search | Many LLM calls per paper; a new runtime dependency (embedding model, licence check, RAM); relations the LLM invents cannot be quoted | Every edge is an unverified claim, against rule 5 and rule 10 |
 
 ## Decision
-Build **A** now as unit KG1, in `backend/src/biovidgen/graph/`. Keep **B** as a proposal for the owner. Reject **C**.
+Build **A** now as unit KG1, in `backend/src/biovidgen/graph/`. **B** continues as ADR-0013 (Proposed; the owner asked for the rule 7 draft on 2026-12-10). Reject **C**.
 
 - The graph lives in two SQLite tables, `kg_nodes` and `kg_edges` (migration 5). `graph/build.py` is their only writer (rule 4). A paper's edges are replaced in one transaction when it is rebuilt.
 - Concept nodes (designs, statistical methods, abbreviations, topics, cited works) are shared across papers, so one store holds the student's whole reading and the CONNECTIONS question can join papers.
@@ -46,5 +46,5 @@ Bad:
 
 ## Revisit when
 - The practice set or the gold set shows field recall below 70% for design or sample size: add the LLM path for those fields through OP5/OP5V (no rule change: one section per call).
-- The owner accepts B: amend rule 7 in CLAUDE.md, add OP-QA tests (injection, provenance, no-verdict) before code.
+- The owner accepts ADR-0013: amend rule 7 in CLAUDE.md, add the `KGQ-*` tests (injection, pack bounds, provenance, no-verdict) before code.
 - A student library passes ~5,000 papers or queries pass 100 ms: add indexes or move to a graph store.

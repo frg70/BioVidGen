@@ -27,7 +27,7 @@ Read the relevant source before changing behaviour.
 | How each unit is built (test-first plans) | `docs/impl-plans/` (its README holds spec deltas D1–D37) |
 | Every test that must pass | `docs/testing/test-catalog.md` |
 | Entities, operations, metrics, hypotheses | `docs/discovery/discovery-process-map.md`, `docs/discovery/spec.yaml` |
-| Decisions | `docs/adr/` (0001 and 0002 superseded, 0005 withdrawn, 0010 amends 0006; 0011 page access for OP1; 0012 paper knowledge graph, Proposed) |
+| Decisions | `docs/adr/` (0001 and 0002 superseded, 0005 withdrawn, 0010 amends 0006; 0011 page access for OP1; 0012 paper knowledge graph, accepted; 0013 free-form criba questions, Proposed, amends rule 7) |
 | Dependency licences, prices, limits | `docs/process-design/dependency-register.md` |
 
 When documents conflict, this is the precedence order. Report the conflict; do not pick silently.
