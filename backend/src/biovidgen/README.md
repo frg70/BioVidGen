@@ -30,6 +30,7 @@ The domain logic is in the two subpackages.
   | `GET /api/v1/status-check?doi=` | needed | `scholarly.StatusResult` | `400 BAD_DOI`, `503 UPSTREAM_DOWN` |
   | `POST /api/v1/graph` (body `ArticleText`) | needed | `graph.BuildSummary` | `400 BAD_DOI`, `422 BAD_BODY` |
   | `GET /api/v1/criba?doi=&q=&arg=` | needed | `graph.CribaAnswer` (builds from the OpenAlex abstract when the paper is new) | `400 BAD_DOI`, `400 BAD_QUESTION`, `404 NOT_FOUND`, `502`, `503` |
+  | `POST /api/v1/text` (body `text.TextBlocks`) | needed | `text.TextSummary`: sizes only, never text (OP4, D40) | `400 BAD_DOI`, `413 BODY_TOO_LARGE`, `422 BAD_BODY` |
 
   `DOI` is the regular expression that accepts a normalised DOI.
 - `config.py`
@@ -49,6 +50,7 @@ The domain logic is in the two subpackages.
   - `new_run_id()` and `is_run_id(value)`.
   - The constants `LOG_CAPACITY` (200) and `RUN_ID_PATTERN`.
 - Subpackages:
+  - `text/`: OP4 segmenter: visible text blocks from the content script → ArticleText v2 by heading (`headings.json`, en/es/pt), then the paper graph (runbook `docs/runbooks/op4.md`).
   - `graph/`: KG1 paper knowledge graph and criba questions; `build.py` is the only writer of `kg_nodes` and `kg_edges`; `qa.py` builds the ADR-0013 evidence pack and checks model answers, with no LLM call until OP5 (runbook `docs/runbooks/kg1.md`).
   - [scholarly](./scholarly/README.md): OP3 resolves article metadata from OpenAlex, and OP12 checks retraction and preprint status from OpenAlex and Crossref.
   - [summary](./summary/README.md): OP5V validates evidence verbatim, and is the only writer of `summaries`.

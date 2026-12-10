@@ -7,6 +7,7 @@ import { createDbLogSink } from '../../src/core/log-sink';
 import { createMessaging, type RuntimeLike } from '../../src/core/messaging';
 import { err, ok } from '../../src/core/result';
 import { GetPageContext, PaperDetected } from '../../src/detect/messages';
+import { GetPageText } from '../../src/text/messages';
 import { createPanelTracker, type PanelState, type TabsLike } from '../../src/detect/panel-tracker';
 import { newRunId } from '../../src/core/runid';
 import { BackendStatus, type BackendView } from './backend';
@@ -52,6 +53,9 @@ async function boot() {
     backendView = result.ok ? 'paired' : result.code;
     draw();
   };
+  const messaging = createMessaging(browser.runtime as unknown as RuntimeLike, {
+    tabs: { sendMessage: (tabId, message) => browser.tabs.sendMessage(tabId, message) },
+  });
   lookupArticle = (doi) => {
     const runId = newRunId();
     return log.op(runId, 'OP3.lookup', () => backend.article(doi, runId));
@@ -60,7 +64,27 @@ async function boot() {
     const runId = newRunId();
     return log.op(runId, 'OP12.check', () => backend.statusCheck(doi, runId));
   };
-  askCriba = (doi, question, arg) => {
+  // OP4 (D40): the first question about the detected paper sends the page's visible text to the backend, once per
+  // tab and DOI, so answers come from the full text. A typed DOI may not be this page's paper: nothing is sent.
+  const sent = new Map<string, Promise<unknown>>();
+  const sendText = (doi: string): Promise<unknown> => {
+    const page = panel.page;
+    if (panel.tabId === null || page?.kind !== 'article' || page.doi !== doi || page.doiSource === 'manual') return Promise.resolve();
+    const key = `${panel.tabId}|${page.url}|${doi}`;
+    const pending = sent.get(key);
+    if (pending) return pending;
+    const tabId = panel.tabId;
+    const runId = newRunId();
+    const sending = log.op(runId, 'OP4.text', async () => {
+      const text = await messaging.sendToTab(GetPageText, tabId, {});
+      return text.ok ? backend.text(doi, text.value, runId) : text;
+    });
+    sent.set(key, sending);
+    void sending.then((r) => r.ok || sent.delete(key)); // a failed send is tried again at the next question
+    return sending;
+  };
+  askCriba = async (doi, question, arg) => {
+    await sendText(doi); // a failure leaves the abstract-only graph in place: the answer says so
     const runId = newRunId();
     return log.op(runId, 'KG1.criba', () => backend.criba(doi, question, runId, arg));
   };
@@ -75,9 +99,6 @@ async function boot() {
   };
   void showBackend('backend.check', backend.check);
 
-  const messaging = createMessaging(browser.runtime as unknown as RuntimeLike, {
-    tabs: { sendMessage: (tabId, message) => browser.tabs.sendMessage(tabId, message) },
-  });
   const tabs: TabsLike = {
     activeTabId: async () => (await browser.tabs.query({ active: true, currentWindow: true }))[0]?.id,
     onActivated: browser.tabs.onActivated,

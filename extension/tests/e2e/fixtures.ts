@@ -23,6 +23,8 @@ export interface BackendStub {
   statuses: Map<string, unknown>;
   /** KG1 answers by `doi|question`; anything else is a 503 UPSTREAM_DOWN. */
   cribas: Map<string, unknown>;
+  /** OP4 bodies received on POST /api/v1/text, in order. Each is answered with a sizes-only summary. */
+  texts: unknown[];
 }
 
 /**
@@ -50,6 +52,12 @@ async function answerAsBackend(route: Route, backend: BackendStub): Promise<void
     const params = new URL(request.url()).searchParams;
     const found = backend.cribas.get(`${params.get('doi') ?? ''}|${params.get('q') ?? ''}`);
     return found === undefined ? route.fulfill({ status: 503, json: { error: 'UPSTREAM_DOWN' } }) : route.fulfill({ status: 200, json: found });
+  }
+  if (path === '/api/v1/text' && request.method() === 'POST') {
+    const body = request.postDataJSON() as { doi: string };
+    backend.texts.push(body);
+    const graph = { doi: body.doi, facts: 3, abbreviations: [], landscape: 'ok', saved: true };
+    return route.fulfill({ status: 200, json: { doi: body.doi, source: 'dom', usable: true, truncated: false, sections: { methods: 400 }, missing: [], graph } });
   }
   return route.fulfill({ status: 200, json: { paired: true } });
 }
@@ -85,7 +93,7 @@ export const test = base.extend<{
   },
   // eslint-disable-next-line no-empty-pattern
   backend: async ({}, use) => {
-    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map() });
+    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map(), texts: [] });
   },
   context: async ({ egress, pages, sites, backend }, use) => {
     const context = await chromium.launchPersistentContext('', {

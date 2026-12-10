@@ -74,7 +74,14 @@ Update this file at the end of every working session, in the same PR as the work
   - also fixed: licence gate read `(A OR B) AND C` as `A OR (B AND C)` (now a parser; tests added);
   - KGQ (ADR-0013 deterministic half) in `graph/qa.py`: `pack` (one paper's graph nodes + question-term sentences, ranked, cut whole-node to the budget, numbered S1… in paper order; a sentence with several kinds is one node), `prompt` (nonce delimiters, `<<` escaped), `check` (S claims need a verbatim quote from the cited node via OP5V's matcher and no number the quote lacks; L and background labelled; verdicts dropped); 14 tests, catalog KGQ 10/10, mutation 96.8% (first run 61.9%);
   - not done: the LLM call for free-form questions: ADR-0013 **accepted** 2026-12-10; the pack is graph nodes from one paper (each with its section), bounded only by the provider budget; rule 7 amended; built after OP5, OP5V, S1 and S5.
-- [ ] **Next:** OP4 Text (DOM only) → OP5 stub → OP13 Export.
+- [x] **OP4 Acquire text, DOM** on `feat/op4-acquire-text` (stacked on `feat/kg1-paper-graph`; D39 ArticleText v2 with `declarations`; D40 accepted: blocks to the backend, Readability 0.6.0, pt synonyms, collapsed content, open shadow roots; D41 Readability only without headings):
+  - backend `text/`: `POST /api/v1/text` takes visible blocks, segments by heading (en/es/pt, `headings.json`), drops references, back matter → `declarations`, structured-abstract fallback, 200k cap, builds the KG1 graph; answers and logs sizes only;
+  - extension `src/text/`: one visibility walk (own style, checkVisibility, layout only for positioned/transformed), closed `<details>` and `aria-expanded` regions kept, open shadow roots; sent on the first criba question about a detected paper, never for a typed DOI;
+  - 22 backend OP4 tests (1,973 backend), 187 unit, 34 e2e; catalog OP4 29/54 (open: spike HYP, P2 PDF/JATS, Europe PMC, pinned storage, E2E-02 needs OP5, FUZZ nightly, MUT);
+  - PERF-01: 60k-node page read+send 1.26–1.40 s headless (first version 4.9–6.5 s; Readability alone ~0.7 s);
+  - also fixed: log durations used `time.monotonic` (15.6 ms ticks on Windows), now `perf_counter`;
+  - **owner to decide:** KG1 stores section text in `kg_nodes` while OP4-SEC-04 says ArticleText is not stored unless pinned.
+- [ ] **Next:** OP4 spike (H1/H2, open-access publishers, headless) → OP5 stub → OP13 Export.
 - [ ] VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel skeleton.
 - [ ] **P0 exit:**
   - one paper flows from detection to export on 3 publishers;
@@ -233,9 +240,13 @@ Append as you find them, one line each, with the date.
 - 2026-12-10: Regex alternations with `(?<!\w)` and no literal prefix are tried at every position: 50 cue patterns over a 60 KB paper took 0.7 s. A substring pre-check on each cue's longest word took it to ~25 ms.
 - 2026-12-10: `mutation_run.py` printed survivors to a cp1252 console and crashed on the first non-Latin-1 one after an hour's run; stdout now uses `backslashreplace`, and `--file` reruns one file.
 - 2026-12-10: OP5V-PERF-01 ran at p95 218-243 ms (usual 40-56) with VS Code, Firefox and Docker busy; KG1-PERF-01/02 failed with it. Compare in one process before calling a regression.
+- 2026-12-10: Windows `time.monotonic()` is GetTickCount64 (15.6 ms): durations of fast operations log 0 ms. Use `time.perf_counter()` for durations.
+- 2026-12-10: `getComputedStyle` property reads cost ~1-2 µs each in Chromium; on a 60k-node page they dominate a DOM walk. Read each style once, and layout only where an element can move.
+- 2026-12-10: Playwright `click()` can add ~2 s of actionability waiting on the first click in a busy panel; time product paths from `element.click()` via `evaluate`.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
+- 2026-12-10 (b): OP4 built test-first. Backend half: segmenter + route (red: collection error → 22 green); a pre-existing KG1 timing test failed from Windows clock ticks (fixed). Extension half: extractor, client, panel; PERF-01 first 4.9–6.5 s, fixed to 1.26–1.40 s by one style read per element and Readability only without headings (D41).
 - 2026-12-10: Owner asked for a graph that shows what a paper contributes and what it assumes, with criba = questions over it, then set the goal "finish the complete implementation". Found the fields in the v1 process map (Criba `ScreeningReport`, Mapa `CitationGraph`). ADR-0012 (Proposed), plan, catalog rows, D39. Built KG1 test-first (red: collection error → green). Practice run on 11 CC-BY papers found 4 real causes of misses (numbered headings, en dash, headings as statements, n order); fixed with tests. LLM free-form Q&A left for the owner (rule 7). Mutation 68.9% → 94.3% (tests added, dead code removed). Owner accepted ADR-0012 A, then ADR-0013 with a change (evidence = graph nodes, the section is an attribute, no per-section cap), rule 7 amended; D39 `declarations` goes in with OP4. gitleaks installed; branch pushed.
 - 2026-12-05: OP12 panel path. Owner decided the four `[decide]` items (D38). Built test-first in the backend (red: collection error → 43 green), then the panel chip. First mutation run 80% found untested `date-parts`, `partial_retraction`, withdrawal cancelled by reinstatement, same-day ordering, caps; tests added, code unchanged. KPI-04 sample showed Crossref's openRxiv move.
 - 2026-11-07: Merge of PR #2 refused to the agent (needs the owner). PR #3 opened for BE1, CI green. OP3 spike: H1 and H3 pass, H2 fails; owner approved OpenAlex only (D36). OP3 built test-first in the backend, then the panel header.

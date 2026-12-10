@@ -19,13 +19,23 @@ const STATUS = 'http://127.0.0.1:8765/api/v1/status';
 const ARTICLE = 'http://127.0.0.1:8765/api/v1/article?doi=';
 const CHECK = 'http://127.0.0.1:8765/api/v1/status-check?doi=';
 const CRIBA_URL = 'http://127.0.0.1:8765/api/v1/criba?';
+const TEXT_URL = 'http://127.0.0.1:8765/api/v1/text';
+const SUMMARY = {
+  doi: '10.1234/op4.a1',
+  source: 'dom',
+  usable: true,
+  truncated: false,
+  sections: { methods: 812, results: 640, declarations: 44 },
+  missing: ['introduction'],
+  graph: { doi: '10.1234/op4.a1', facts: 9, abbreviations: ['OR'], landscape: 'ok', saved: true },
+};
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 type Call = { url: string; init: RequestInit };
 
 /** Answers like the real backend: refuses a CORS fetch when `origin` is off, and checks the token. */
 function setup(
-  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response; cribaBody?: () => Response } = {},
+  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response; cribaBody?: () => Response; textBody?: () => Response } = {},
 ) {
   const calls: Call[] = [];
   const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -41,6 +51,7 @@ function setup(
     if (url.startsWith(ARTICLE)) return opts.articleBody?.() ?? json(PLOS);
     if (url.startsWith(CHECK)) return opts.checkBody?.() ?? json(CHECKS.retraction);
     if (url.startsWith(CRIBA_URL)) return opts.cribaBody?.() ?? json(CRIBA.DESIGN);
+    if (url === TEXT_URL) return opts.textBody?.() ?? json(SUMMARY);
     return json({ paired: true });
   }) as typeof globalThis.fetch;
   const http = createHttp({
@@ -258,6 +269,37 @@ describe('backend client: criba (KG1)', () => {
       expect(code(await client.criba('10.1/x', 'DESIGN', newRunId())), expected).toBe(expected);
     }
     expect(code(await setup({ stored: 'nope' }).client.criba('10.1/x', 'DESIGN', newRunId()))).toBe('UNPAIRED');
+  });
+});
+
+describe('backend client: page text (OP4)', () => {
+  it('OP4 D40 text() posts the visible blocks to the backend only, with the token and run id, and reads sizes back', async () => {
+    const { client, calls } = setup({ stored: TOKEN });
+    const run = newRunId();
+    const page = { lang: 'en', blocks: [{ tag: 'h2' as const, level: 2, text: 'Methods' }, { tag: 'p' as const, level: null, text: 'We used regression.' }] };
+    const result = await client.text('10.1234/op4.a1', page, run);
+    expect(result.ok && result.value.sections.methods).toBe(812);
+    expect(calls).toHaveLength(1);
+    expect([calls[0]?.url, calls[0]?.init.method, calls[0]?.init.credentials]).toEqual([TEXT_URL, 'POST', 'omit']);
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ doi: '10.1234/op4.a1', ...page });
+    const headers = new Headers(calls[0]?.init.headers);
+    expect([headers.get('X-BVG-Token'), headers.get('X-BVG-Run-Id'), headers.get('Content-Type')]).toEqual([TOKEN, run, 'application/json']);
+  });
+
+  it('OP4 D40 failures and answers that carry text or break the contract are codes', async () => {
+    const page = { lang: null, blocks: [] };
+    const cases: Array<[() => Response, string]> = [
+      [() => json({ error: 'BODY_TOO_LARGE' }, 413), 'UPSTREAM_INVALID'],
+      [() => json({ error: 'UNAUTHORIZED' }, 401), 'TOKEN_REJECTED'],
+      [() => json({ ...SUMMARY, text: 'We used regression.' }), 'UPSTREAM_INVALID'],
+      [() => new Response('{'), 'UPSTREAM_INVALID'],
+    ];
+    for (const [textBody, expected] of cases) {
+      const { client } = setup({ stored: TOKEN, textBody });
+      expect(code(await client.text('10.1/x', page, newRunId())), expected).toBe(expected);
+    }
+    expect(code(await setup({ stored: null }).client.text('10.1/x', page, newRunId()))).toBe('UNPAIRED');
+    expect(code(await setup({ stored: TOKEN, off: true }).client.text('10.1/x', page, newRunId()))).toBe('BACKEND_OFF');
   });
 });
 

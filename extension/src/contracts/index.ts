@@ -3,6 +3,7 @@ import { ArticleSchema, ResolvedSchema } from './article';
 import { PageContextSchema } from './page-context';
 import { StatusCheckSchema, StatusResultSchema } from './status-check';
 import { CribaAnswerSchema } from './criba';
+import { PageTextSchema, TextSummarySchema } from './page-text';
 import { ArticleTextSchema, IntroDraftSchema, SectionDraftSchema, SummarySchema } from './pipeline';
 
 /**
@@ -20,4 +21,6 @@ export const contracts: Readonly<Record<string, z.ZodType>> = {
   StatusCheck: StatusCheckSchema,
   StatusResult: StatusResultSchema,
   CribaAnswer: CribaAnswerSchema,
+  PageText: PageTextSchema,
+  TextSummary: TextSummarySchema,
 };

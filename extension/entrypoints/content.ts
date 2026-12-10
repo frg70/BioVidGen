@@ -6,6 +6,8 @@ import { ok } from '../src/core/result';
 import { DEFAULT_RULES, safeDetect } from '../src/detect/detect';
 import { GetPageContext, PaperDetected, type Detection } from '../src/detect/messages';
 import { createDetectionLoop } from '../src/detect/watch';
+import { readPageText } from '../src/text/extract';
+import { GetPageText } from '../src/text/messages';
 
 // Runs inside pages we do not control, so it stays unprivileged: it reads the page, answers the
 // panel, holds no settings or keys and makes no network calls (ADR-0011, OP1-SEC-01). It listens
@@ -42,6 +44,8 @@ export default defineContentScript({
     ctx.addEventListener(window, 'wxt:locationchange', () => loop.trigger());
     ctx.onInvalidated(() => loop.stop());
     messaging.handle(GetPageContext, async () => ok(current ?? { page: detect(), durationMs: 0, seq: 0 }));
+    // OP4: read only when the panel asks, which it does when the student first asks about the paper.
+    messaging.handle(GetPageText, async () => ok(readPageText(document)));
     loop.runNow();
   },
 });

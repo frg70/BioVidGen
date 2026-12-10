@@ -2,8 +2,9 @@ import { z } from 'zod';
 import { ResolvedSchema, type Resolved } from '../contracts/article';
 import { StatusResultSchema, type StatusResult } from '../contracts/status-check';
 import { CribaAnswerSchema, type CribaAnswer, type CribaQuestion } from '../contracts/criba';
+import { TextSummarySchema, type PageText, type TextSummary } from '../contracts/page-text';
 import { BACKEND_HOST } from '../core/egress';
-import type { Http } from '../core/http';
+import type { Http, HttpResult } from '../core/http';
 import { createDefaultHttp } from '../core/http';
 import { err, ok, type Result } from '../core/result';
 import type { RunId } from '../core/runid';
@@ -75,7 +76,10 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
     const params = new URLSearchParams({ doi, ...extra });
     const url = `${BASE}${path}?${params.toString()}`;
     // The backend retries upstream itself (up to 3 attempts of about 7.5 s each), so this client does not.
-    const got = await http.get(url, { timeoutMs: 30_000, retry: false, headers: { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId } });
+    return answer(await http.get(url, { timeoutMs: 30_000, retry: false, headers: { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId } }), schema);
+  }
+
+  async function answer<T>(got: HttpResult, schema: z.ZodType<T>): Promise<Result<T, ArticleCode>> {
     if (got.ok) {
       try {
         const parsed = schema.safeParse(await got.value.json());
@@ -103,6 +107,16 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
      */
     criba: (doi: string, question: CribaQuestion, runId: RunId, arg?: string): Promise<Result<CribaAnswer, ArticleCode>> =>
       byDoi('/api/v1/criba', doi, runId, CribaAnswerSchema, arg === undefined ? { q: question } : { q: question, arg }),
+    /**
+     * OP4 (D40): the page's visible text, to the backend only. It segments it and builds the paper graph from it;
+     * the answer carries sizes, never text.
+     */
+    async text(doi: string, page: PageText, runId: RunId): Promise<Result<TextSummary, ArticleCode>> {
+      const token = await storedToken();
+      if (token === null) return err('UNPAIRED');
+      const headers = { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId, 'Content-Type': 'application/json' };
+      return answer(await http.post(`${BASE}/api/v1/text`, JSON.stringify({ doi, ...page }), { timeoutMs: 30_000, retry: false, headers }), TextSummarySchema);
+    },
     /** Where things stand now. Called when the panel opens and when the student asks to retry. */
     async check(runId: RunId): Promise<BackendResult> {
       const up = await reachable();
