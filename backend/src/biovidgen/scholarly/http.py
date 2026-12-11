@@ -67,12 +67,16 @@ def fetch_once(
     allowed: frozenset[str] = ALLOWED,
     timeout_s: float = TIMEOUT_S,
     max_bytes: int = MAX_BYTES,
+    data: bytes | None = None,
+    headers: dict[str, str] | None = None,
 ) -> Answer | Failure:
+    """GET, or POST when `data` is given (OP5's LLM call). Extra `headers` go only to this allowlisted origin."""
     if _origin(url) not in allowed:
         raise ValueError("origin not on the allowlist")  # a programming error, never a runtime condition
     deadline = time.monotonic() + timeout_s
     opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_tls()), _StayOnOrigin(allowed))
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})  # noqa: S310 allowlisted
+    base = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    request = urllib.request.Request(url, data=data, headers={**base, **(headers or {})})  # noqa: S310 allowlisted
     try:
         # ponytail: the socket timeout bounds each read; the deadline is checked between reads, so one attempt
         # ends within about timeout_s + timeout_s / 2. Move to a selector loop if that slack matters.

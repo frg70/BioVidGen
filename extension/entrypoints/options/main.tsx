@@ -1,23 +1,27 @@
 import { render } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
+import { createDefaultBackendClient, type ProviderInfo } from '../../src/backend/client';
 import { clearDb, openDb } from '../../src/core/db/index';
-import { t } from '../../src/core/i18n';
+import { t, type MessageKey } from '../../src/core/i18n';
+import { newRunId } from '../../src/core/runid';
 import { PRIVACY_ROWS } from '../../src/settings/privacy';
 
 /**
- * VW3 basic (P0): what leaves the computer, and clearing the extension's own data. Provider cards and keys arrive
- * with OP5 (spikes S1/S5; keys move to the backend keychain, D35).
+ * VW3: what leaves the computer, the AI provider key (D44, D45: OpenRouter, kept by the backend in the OS keychain),
+ * and clearing the extension's own data.
  */
+const TOKEN_KEY = 'backendToken'; // the pairing token (rule 2): chrome.storage.local only
+const backend = createDefaultBackendClient({
+  get: async () => (await browser.storage.local.get(TOKEN_KEY))[TOKEN_KEY],
+  set: (token) => browser.storage.local.set({ [TOKEN_KEY]: token }),
+});
 function App() {
   return (
     <main>
       <h1>{t('optionsTitle')}</h1>
       <Privacy />
-      <section aria-labelledby="providers-title">
-        <h2 id="providers-title">{t('optionsProvidersTitle')}</h2>
-        <p>{t('optionsProvidersLater')}</p>
-      </section>
+      <ProviderKey />
       <ClearData />
     </main>
   );
@@ -52,6 +56,72 @@ function Privacy() {
         </tbody>
       </table>
       <p>{t('privacyNoTelemetry')}</p>
+    </section>
+  );
+}
+
+function ProviderKey() {
+  const [info, setInfo] = useState<ProviderInfo | 'off' | null>(null);
+  const [key, setKey] = useState('');
+  const [ack, setAck] = useState(false);
+  const [said, setSaid] = useState<MessageKey | null>(null);
+  const load = async () => {
+    const got = await backend.provider(newRunId());
+    setInfo(got.ok ? got.value : 'off');
+  };
+  useEffect(() => {
+    void load();
+  }, []);
+  const save = async (e: Event) => {
+    e.preventDefault();
+    const got = await backend.saveKey(key.trim(), ack, newRunId());
+    setKey(''); // the key leaves the page as soon as it is sent
+    if (got.ok) {
+      setSaid('keySaved');
+      await load();
+    } else setSaid(got.code === 'BAD_KEY' ? 'keyBad' : got.code === 'KEYCHAIN_UNAVAILABLE' ? 'keyKeychain' : 'keyOff');
+  };
+  const remove = async () => {
+    const got = await backend.deleteKey(newRunId());
+    setSaid(got.ok ? 'keyRemoved' : 'keyOff');
+    await load();
+  };
+  return (
+    <section aria-labelledby="providers-title">
+      <h2 id="providers-title">{t('optionsProvidersTitle')}</h2>
+      <p>{t('keyIntro')}</p>
+      {info === 'off' ? <p>{t('keyNeedsBackend')}</p> : null}
+      {info !== null && info !== 'off' && info.keySet ? (
+        <p>
+          {t('keyIsSet')}{' '}
+          <button type="button" onClick={() => void remove()}>
+            {t('keyRemove')}
+          </button>
+        </p>
+      ) : null}
+      {info !== null && info !== 'off' && !info.keySet ? (
+        <form onSubmit={(e) => void save(e)}>
+          <p>
+            <label for="provider-key">{t('keyLabel')}</label>{' '}
+            <input id="provider-key" type="password" autoComplete="off" spellcheck={false} value={key} onInput={(e) => setKey(e.currentTarget.value)} required />
+          </p>
+          <p>
+            <input id="provider-ack" type="checkbox" checked={ack} onChange={(e) => setAck(e.currentTarget.checked)} required />{' '}
+            <label for="provider-ack">{t('keyAck')}</label>
+          </p>
+          <p>
+            <button type="submit" disabled={!ack || key.trim() === ''}>
+              {t('keySave')}
+            </button>{' '}
+            <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
+              {t('keyWhere')}
+            </a>
+          </p>
+        </form>
+      ) : null}
+      <p role="status" aria-live="polite">
+        {said ? t(said) : ''}
+      </p>
     </section>
   );
 }

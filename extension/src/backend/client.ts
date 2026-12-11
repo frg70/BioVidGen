@@ -38,6 +38,14 @@ const TOKEN = /^[0-9a-f]{64}$/;
 const HealthSchema = z.object({ ok: z.literal(true), version: z.string() });
 const StatusSchema = z.object({ paired: z.literal(true) });
 
+const ProviderSchema = z.object({ provider: z.string(), models: z.array(z.string()), keySet: z.boolean() });
+const KeySetSchema = z.object({ keySet: z.boolean() });
+export type ProviderInfo = z.infer<typeof ProviderSchema>;
+export type KeyCode = ArticleCode | 'BAD_KEY' | 'KEYCHAIN_UNAVAILABLE';
+
+/** D44: three sections, one model call each, with retries and one fallback model, can take minutes on free tiers. */
+const SUMMARY_TIMEOUT_MS = 300_000;
+
 const ForgottenSchema = z.object({ doi: z.string(), forgotten: z.literal(true) });
 
 const parses = async (schema: z.ZodType, response: Response) => {
@@ -83,11 +91,11 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
   }
 
   /** The page's visible text, to the backend only (OP4, D40). */
-  async function postPage<T>(path: string, doi: string, page: PageText, runId: RunId, schema: z.ZodType<T>): Promise<Result<T, ArticleCode>> {
+  async function postPage<T>(path: string, doi: string, page: PageText, runId: RunId, schema: z.ZodType<T>, timeoutMs = 30_000): Promise<Result<T, ArticleCode>> {
     const token = await storedToken();
     if (token === null) return err('UNPAIRED');
     const headers = { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId, 'Content-Type': 'application/json' };
-    return answer(await http.post(`${BASE}${path}`, JSON.stringify({ doi, ...page }), { timeoutMs: 30_000, retry: false, headers }), schema);
+    return answer(await http.post(`${BASE}${path}`, JSON.stringify({ doi, ...page }), { timeoutMs, retry: false, headers }), schema);
   }
 
   async function answer<T>(got: HttpResult, schema: z.ZodType<T>): Promise<Result<T, ArticleCode>> {
@@ -113,8 +121,36 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
     return got.ok ? ok(null) : got;
   }
 
+  /** D45: the key goes once to the backend, which keeps it in the OS keychain; the extension never stores it. */
+  async function saveKey(key: string, acknowledged: boolean, runId: RunId): Promise<Result<boolean, KeyCode>> {
+    const token = await storedToken();
+    if (token === null) return err('UNPAIRED');
+    const headers = { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId, 'Content-Type': 'application/json' };
+    const got = await http.post(`${BASE}/api/v1/provider/key`, JSON.stringify({ key, acknowledged }), { timeoutMs: 10_000, retry: false, headers });
+    if (!got.ok && got.status === 422) return err('BAD_KEY');
+    if (!got.ok && got.status === 503) return err('KEYCHAIN_UNAVAILABLE');
+    const parsed = await answer(got, KeySetSchema);
+    return parsed.ok ? ok(parsed.value.keySet) : parsed;
+  }
+
+  async function deleteKey(runId: RunId): Promise<Result<boolean, ArticleCode>> {
+    const token = await storedToken();
+    if (token === null) return err('UNPAIRED');
+    const got = await http.post(`${BASE}/api/v1/provider/key/delete`, '', { timeoutMs: 10_000, retry: false, headers: { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId } });
+    const parsed = await answer(got, KeySetSchema);
+    return parsed.ok ? ok(parsed.value.keySet) : parsed;
+  }
+
   return {
     forget,
+    saveKey,
+    deleteKey,
+    /** D44/D45: the provider the backend summarises with and whether a key is saved (never the key). */
+    provider: async (runId: RunId): Promise<Result<ProviderInfo, ArticleCode>> => {
+      const token = await storedToken();
+      if (token === null) return err('UNPAIRED');
+      return answer(await http.get(`${BASE}/api/v1/provider`, { timeoutMs: 10_000, retry: false, headers: { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId } }), ProviderSchema);
+    },
     /** OP3: the article's metadata, which the backend gets from OpenAlex. */
     article: (doi: string, runId: RunId): Promise<Result<Resolved, ArticleCode>> => byDoi('/api/v1/article', doi, runId, ResolvedSchema),
     /** OP12: retraction, expression-of-concern and preprint status, which the backend checks in OpenAlex and Crossref. */
@@ -138,7 +174,7 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
      * OP5 (P0 stub) → OP5V: the same visible text, to the backend only; it answers the validated, stored Summary.
      */
     summary: (doi: string, page: PageText, runId: RunId): Promise<Result<Summary, ArticleCode>> =>
-      postPage('/api/v1/summary', doi, page, runId, SummarySchema),
+      postPage('/api/v1/summary', doi, page, runId, SummarySchema, SUMMARY_TIMEOUT_MS),
     /** Where things stand now. Called when the panel opens and when the student asks to retry. */
     async check(runId: RunId): Promise<BackendResult> {
       const up = await reachable();

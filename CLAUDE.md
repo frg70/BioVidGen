@@ -104,9 +104,8 @@ Each rule is guarded by stop-ship tests in the catalog.
    - The LLM receives one section of text per call, or one criba evidence pack of graph nodes from one paper (ADR-0013).
    - No telemetry, analytics or remote logging. (SYS-SEC-01…06)
    - The backend binds to `127.0.0.1` only and follows the same allowlist. Every request passes the Host check, the Origin allowlist and the pairing token (BE0-SEC-01…04). The extension reaches it only at `127.0.0.1:8765` (BE1-SEC-02). It sends the paper's DOI, to look it up (BE1-SEC-03, OP3-SEC-01), and, from OP4, the page's visible text blocks to `POST /api/v1/text`; page text goes to no other host except, one section or one evidence pack per call, the user's chosen LLM host (D40).
-2. **Secrets.** API keys live only in `chrome.storage.local`. They never appear in `storage.sync`, logs, exports, diagnostics, prompts, fixtures or commits. (SYS-SEC-10…15)
+2. **Secrets.** LLM API keys live only in the OS keychain, kept by the backend (`backend/src/biovidgen/keys.py`, keyring; D45, owner 2026-12-10). The extension sends a key once to `POST /api/v1/provider/key` and never stores it. Keys never appear in `chrome.storage`, the data folder, logs, answers, exports, diagnostics, prompts, fixtures or commits. (SYS-SEC-10…15, OP5-SEC-09, OP5-SEC-12)
    - The backend pairing token (`<data dir>/token`) is a secret under the same rules. The extension keeps it in `chrome.storage.local` (BE1-SEC-01).
-   - ADR-0010 moves API keys to the backend (OS keychain via keyring). That arrives with OP5 (delta D35). Update this rule then.
 3. **Rendering.** Strings from pages, APIs or models are rendered with `textContent`, never with `innerHTML`. (SYS-SEC-20)
 4. **One writer per store.** Only the owning module writes its store.
    - `Summary` is written only by `summary/validate.ts` (OP5V), and in the backend only by `summary/validate.py`.

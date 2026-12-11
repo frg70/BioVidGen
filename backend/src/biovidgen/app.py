@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import __version__
 from .config import Settings
@@ -18,6 +18,7 @@ from .db import migrate
 from .graph import build as graph_store
 from .graph.build import GraphBuilder, abstract_text
 from .graph.criba import answer as criba_answer
+from .keys import KeyStore
 from .log import LogEntry, append, is_run_id, new_run_id
 from .scholarly import http
 from .scholarly.check import StatusChecker
@@ -30,7 +31,7 @@ from .security import (
     load_or_create_token,
     token_matches,
 )
-from .summary import stub, validate
+from .summary import llm, stub, validate
 from .summary.contracts import ArticleText
 from .summary.validate import validate_and_store
 from .text.contracts import TextBlocks, TextSummary
@@ -48,7 +49,20 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
+class KeyBody(BaseModel):
+    """D45: the student's key, saved only once they acknowledge that section text goes to the provider."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    key: str = Field(pattern=r"^[\x21-\x7e]{20,200}$")
+    acknowledged: bool
+
+
+def create_app(
+    settings: Settings,
+    fetch: Fetch = http.fetch,
+    keys: KeyStore | None = None,
+    llm_post: llm.Post | None = None,
+) -> FastAPI:
     migrate(settings.db_path)
     forget_old(settings.db_path, time.time())
     graph_store.expire(settings.db_path, time.time())  # D46: graphs older than 90 days
@@ -56,6 +70,8 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
     checker = StatusChecker(settings.db_path, fetch=fetch)
     graph = GraphBuilder(settings.db_path, fetch=fetch)
     token = load_or_create_token(settings.data_dir)
+    keystore = keys if keys is not None else KeyStore()
+    post = llm_post if llm_post is not None else llm._post
     hosts = allowed_hosts(settings)
     origins = allowed_origins(settings)
 
@@ -139,18 +155,45 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
         if not DOI.fullmatch(text.doi_norm):
             return JSONResponse({"error": "BAD_DOI"}, status_code=400)
         run_id = request.state.run_id
+        key = keystore.get(llm.PROVIDER)
+        if key:  # D44: the provider, one section per call; without a key, the P0 stub
+            drafts, meta, sizes = await run_in_threadpool(llm.drafts, text, key, post=post)
+            op = "OP5.llm"
+        else:
+            drafts, meta, sizes, op = stub.drafts(text), stub.meta(text), {"sections": len(text.sections)}, "OP5.stub"
         result = await run_in_threadpool(
-            validate_and_store, settings.db_path, run_id, text.doi_norm, stub.drafts(text), text, stub.meta(text)
+            validate_and_store, settings.db_path, run_id, text.doi_norm, drafts, text, meta
         )
         failed = isinstance(result, str)
         with contextlib.suppress(sqlite3.Error):
-            append(settings.db_path, LogEntry(at=_now(), run_id=run_id, op="OP5.stub",
+            append(settings.db_path, LogEntry(at=_now(), run_id=run_id, op=op,
                    outcome="error" if failed else "ok", error_code=result if failed else None,
-                   duration_ms=int((time.perf_counter() - start) * 1000),
-                   sizes={"sections": len(text.sections)}))  # fmt: skip
+                   duration_ms=int((time.perf_counter() - start) * 1000), sizes=sizes))  # fmt: skip
         if failed:
             return JSONResponse({"error": result}, status_code=422 if result == "ALL_SECTIONS_FAILED" else 500)
         return JSONResponse(result.model_dump(mode="json"))
+
+    @app.get("/api/v1/provider")
+    def provider() -> dict[str, object]:
+        """D44/D45: the provider and models used to summarise, and whether a key is saved. Never the key."""
+        return {"provider": llm.PROVIDER, "models": list(llm.MODELS), "keySet": bool(keystore.get(llm.PROVIDER))}
+
+    @app.post("/api/v1/provider/key")
+    async def save_key(request: Request) -> JSONResponse:
+        try:
+            body = KeyBody.model_validate(await request.json())
+        except (ValidationError, ValueError):
+            return JSONResponse({"error": "BAD_KEY"}, status_code=422)
+        if not body.acknowledged:
+            return JSONResponse({"error": "NOT_ACKNOWLEDGED"}, status_code=422)
+        if not keystore.set(llm.PROVIDER, body.key):
+            return JSONResponse({"error": "KEYCHAIN_UNAVAILABLE"}, status_code=503)
+        return JSONResponse({"keySet": True})
+
+    @app.post("/api/v1/provider/key/delete")
+    def delete_key() -> dict[str, bool]:
+        keystore.delete(llm.PROVIDER)
+        return {"keySet": False}
 
     @app.post("/api/v1/forget")
     def forget(doi: str = "") -> JSONResponse:

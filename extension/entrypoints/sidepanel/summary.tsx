@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { browser } from 'wxt/browser';
 import type { Article } from '../../src/contracts/article';
 import type { Summary as SummaryData } from '../../src/contracts/pipeline';
 import type { StatusResult } from '../../src/contracts/status-check';
@@ -40,6 +41,14 @@ export function Summary({ doi, pageTitle, summarise }: { doi: string; pageTitle:
           <p>{t(result.code === 'NOT_THIS_PAGE' ? 'summaryNotThisPage' : 'summaryUnavailable')}</p>
         ) : null}
       </div>
+      {result !== null && result !== 'running' && result.ok && result.value.provider === 'stub' ? (
+        <p class="note">
+          {t('summaryNoKey')}{' '}
+          <button type="button" class="link" onClick={() => void browser.runtime.openOptionsPage()}>
+            {t('summaryOpenOptions')}
+          </button>
+        </p>
+      ) : null}
       {result !== null && result !== 'running' && result.ok
         ? SLOTS.map((slot) => {
             const s = result.value.sections[slot];

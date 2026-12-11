@@ -626,11 +626,13 @@ The evidence pack, the prompt wrapper and the answer checker. The LLM call itsel
 | OP5-SEC-09 | SEC | key scope | key only in Authorization header to own host | PR |
 | OP5-SEC-10 | SEC | free-tier ack | blocked until acknowledged | PR |
 | OP5-SEC-11 | SEC | Chrome AI policy | extension acknowledges Generative AI Prohibited Uses Policy where required [verify] | REL |
+| OP5-SEC-12 | SEC | key store (D45) | the key lives in the OS keychain only: never answered, logged or written to the data folder; removable | PR |
 | OP5-TYPE-01 | TYPE | SectionDraft JSON Schema | same schema sent as constraint and validated by Zod | PR |
 | OP5-CON-01 | CON | provider API drift | recorded fixtures per provider still parse | WEEK |
 | OP5-RES-01 | RES | 429 Retry-After | honoured, ≤2 retries | PR |
 | OP5-RES-02 | RES | 60 s timeout | next provider | PR |
 | OP5-RES-03 | RES | network drop mid-stream | section failed, others continue | PR |
+| OP5-RES-04 | RES | keychain unavailable (D45) | reads as no key (stub answers); saving answers 503 `KEYCHAIN_UNAVAILABLE` | PR |
 | OP5-VAL-01 🛑 | VAL | field agreement | ≥80% per section per recommended provider on holdout (FP weight 3×) | EVAL |
 | OP5-VAL-02 | VAL | verified rate | ≥85% sections verified | EVAL |
 | OP5-VAL-03 | VAL | beats trivial extractor | design/n agreement > regex baseline | EVAL |

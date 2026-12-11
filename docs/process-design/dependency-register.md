@@ -93,6 +93,7 @@ Checked 2026-11-05 against PyPI JSON metadata and the installed package metadata
 | Package | Version | Licence | Scope | Use | Notes |
 |---|---|---|---|---|---|
 | fastapi | 0.162.0 | MIT ✅ | **runtime** | HTTP API | docs/OpenAPI routes disabled (BE0-SEC-09) |
+| keyring (+ jaraco.classes, jaraco.functools, jaraco.context, more-itertools; pywin32-ctypes on Windows; SecretStorage, jeepney on Linux) | 25.7.0 | MIT (PyPI, 2026-12-10); pywin32-ctypes BSD-3-Clause, SecretStorage BSD-3-Clause, jeepney MIT, jaraco.* and more-itertools MIT (checked by `licence_gate.py`) | **runtime** | D45: the student's LLM API key in the OS keychain (Windows Credential Manager, macOS Keychain, Secret Service) | Added 2026-12-10, owner approved (D45). The key is never written to the data folder, logs or answers |
 | uvicorn | 0.54.0 | BSD-3-Clause ✅ | **runtime** | ASGI server | started with `server_header=False`, `proxy_headers=False`, `access_log=False` |
 | pydantic | 2.14.3 | MIT ✅ | **runtime** | schemas at boundaries | |
 | starlette, pydantic-core, anyio, h11, idna, click, annotated-types, annotated-doc, typing-inspection | locked | MIT / BSD-3-Clause ✅ | runtime (transitive) | | colorama (BSD) on Windows via click |

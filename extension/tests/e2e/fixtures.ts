@@ -30,6 +30,8 @@ export interface BackendStub {
   summary?: unknown;
   /** D46 DOIs received on POST /api/v1/forget. */
   forgotten: string[];
+  /** D45 bodies received on POST /api/v1/provider/key; a key is "set" after the first. */
+  keys: unknown[];
 }
 
 /**
@@ -67,6 +69,15 @@ async function answerAsBackend(route: Route, backend: BackendStub): Promise<void
   if (path === '/api/v1/summary' && request.method() === 'POST') {
     backend.summaries.push(request.postDataJSON());
     return backend.summary === undefined ? route.fulfill({ status: 503, json: { error: 'UPSTREAM_DOWN' } }) : route.fulfill({ status: 200, json: backend.summary });
+  }
+  if (path === '/api/v1/provider') return route.fulfill({ status: 200, json: { provider: 'openrouter', models: ['m:free'], keySet: backend.keys.length > 0 } });
+  if (path === '/api/v1/provider/key' && request.method() === 'POST') {
+    backend.keys.push(request.postDataJSON());
+    return route.fulfill({ status: 200, json: { keySet: true } });
+  }
+  if (path === '/api/v1/provider/key/delete' && request.method() === 'POST') {
+    backend.keys.length = 0;
+    return route.fulfill({ status: 200, json: { keySet: false } });
   }
   if (path === '/api/v1/forget' && request.method() === 'POST') {
     const doi = new URL(request.url()).searchParams.get('doi') ?? '';
@@ -107,7 +118,7 @@ export const test = base.extend<{
   },
   // eslint-disable-next-line no-empty-pattern
   backend: async ({}, use) => {
-    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map(), texts: [], summaries: [], forgotten: [] });
+    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map(), texts: [], summaries: [], forgotten: [], keys: [] });
   },
   context: async ({ egress, pages, sites, backend }, use) => {
     const context = await chromium.launchPersistentContext('', {

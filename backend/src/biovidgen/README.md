@@ -31,7 +31,11 @@ The domain logic is in the two subpackages.
   | `POST /api/v1/graph` (body `ArticleText`) | needed | `graph.BuildSummary` | `400 BAD_DOI`, `422 BAD_BODY` |
   | `GET /api/v1/criba?doi=&q=&arg=` | needed | `graph.CribaAnswer` (builds from the OpenAlex abstract when the paper is new) | `400 BAD_DOI`, `400 BAD_QUESTION`, `404 NOT_FOUND`, `502`, `503` |
   | `POST /api/v1/text` (body `text.TextBlocks`) | needed | `text.TextSummary`: sizes only, never text (OP4, D40) | `400 BAD_DOI`, `413 BODY_TOO_LARGE`, `422 BAD_BODY` |
-  | `POST /api/v1/summary` (body `text.TextBlocks`) | needed | `summary.Summary`, validated and stored by OP5V (OP5 P0 stub: `[pendiente]` + first sentence as quote; no model call) | `400 BAD_DOI`, `413 BODY_TOO_LARGE`, `422 BAD_BODY` or `ALL_SECTIONS_FAILED` |
+  | `POST /api/v1/summary` (body `text.TextBlocks`) | needed | `summary.Summary`, validated and stored by OP5V (D44: OpenRouter `:free` model, one section per call, when a key is saved; else the P0 stub: `[pendiente]` + first sentence as quote) | `400 BAD_DOI`, `413 BODY_TOO_LARGE`, `422 BAD_BODY` or `ALL_SECTIONS_FAILED` |
+  | `GET /api/v1/provider` | needed | `{provider, models, keySet}`; never the key (D45) | — |
+  | `POST /api/v1/provider/key` (body `{key, acknowledged: true}`) | needed | `{keySet: true}`; the key goes to the OS keychain | `422 BAD_KEY` or `NOT_ACKNOWLEDGED`, `503 KEYCHAIN_UNAVAILABLE` |
+  | `POST /api/v1/provider/key/delete` | needed | `{keySet: false}` | — |
+  | `POST /api/v1/forget?doi=` | needed | `{doi, forgotten: true}`: the paper's graph, its text in memory and its stored summaries (D46) | `400 BAD_DOI` |
 
   `DOI` is the regular expression that accepts a normalised DOI.
 - `config.py`

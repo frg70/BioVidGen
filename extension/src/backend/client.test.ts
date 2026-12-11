@@ -35,7 +35,7 @@ type Call = { url: string; init: RequestInit };
 
 /** Answers like the real backend: refuses a CORS fetch when `origin` is off, and checks the token. */
 function setup(
-  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response; cribaBody?: () => Response; textBody?: () => Response } = {},
+  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response; cribaBody?: () => Response; textBody?: () => Response; keyBody?: () => Response } = {},
 ) {
   const calls: Call[] = [];
   const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -52,6 +52,9 @@ function setup(
     if (url.startsWith(CHECK)) return opts.checkBody?.() ?? json(CHECKS.retraction);
     if (url.startsWith(CRIBA_URL)) return opts.cribaBody?.() ?? json(CRIBA.DESIGN);
     if (url === TEXT_URL) return opts.textBody?.() ?? json(SUMMARY);
+    if (url === 'http://127.0.0.1:8765/api/v1/provider/key') return opts.keyBody?.() ?? json({ keySet: true });
+    if (url === 'http://127.0.0.1:8765/api/v1/provider/key/delete') return json({ keySet: false });
+    if (url === 'http://127.0.0.1:8765/api/v1/provider') return json({ provider: 'openrouter', models: ['m:free'], keySet: false });
     if (url.startsWith('http://127.0.0.1:8765/api/v1/forget?')) return json({ doi: new URL(url).searchParams.get('doi'), forgotten: true });
     return json({ paired: true });
   }) as typeof globalThis.fetch;
@@ -255,6 +258,24 @@ describe('backend client: criba (KG1)', () => {
     const plain = setup({ stored: TOKEN });
     await plain.client.criba(doi, 'DESIGN', run);
     expect([...new URL(plain.calls[0]?.url ?? '').searchParams.keys()]).toEqual(['doi', 'q']);
+  });
+
+  it('OP5-SEC-12 the key goes once, in the body, to the local backend only; codes for a bad key and a locked keychain', async () => {
+    const key = `sk-or-v1-${'b'.repeat(64)}`;
+    const { client, calls } = setup({ stored: TOKEN });
+    const run = newRunId();
+    expect(await client.provider(run)).toEqual({ ok: true, value: { provider: 'openrouter', models: ['m:free'], keySet: false } });
+    expect(await client.saveKey(key, true, run)).toEqual({ ok: true, value: true });
+    const sent = calls[1];
+    expect([new URL(sent?.url ?? '').host, sent?.init.method, JSON.parse(String(sent?.init.body))]).toEqual(['127.0.0.1:8765', 'POST', { key, acknowledged: true }]);
+    expect(sent?.url).not.toContain(key);
+    expect(new Headers(sent?.init.headers).get('Authorization')).toBeNull();
+    expect(await client.deleteKey(run)).toEqual({ ok: true, value: false });
+    const bad = setup({ stored: TOKEN, keyBody: () => json({ error: 'BAD_KEY' }, 422) });
+    expect(await bad.client.saveKey('x', true, run)).toEqual({ ok: false, code: 'BAD_KEY' });
+    const locked = setup({ stored: TOKEN, keyBody: () => json({ error: 'KEYCHAIN_UNAVAILABLE' }, 503) });
+    expect(await locked.client.saveKey(key, true, run)).toEqual({ ok: false, code: 'KEYCHAIN_UNAVAILABLE' });
+    expect(await setup({}).client.saveKey(key, true, run)).toEqual({ ok: false, code: 'UNPAIRED' });
   });
 
   it('KG1-SEC-06 forget() posts only the DOI, with the token and run id, to the local backend', async () => {
