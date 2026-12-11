@@ -96,7 +96,8 @@ def extract(
     """Every body section, one call each; a failed section is skipped. Sizes only."""
     spec = llm.PROVIDERS[provider]
     names = [n for n in SOURCES if n in text.sections and text.sections[n].text.strip()]
-    sizes = {"sections": len(names), "calls": 0, "failed": 0, "ideas": 0, "used": 0, "added": 0, "with_refs": 0}
+    sizes = dict.fromkeys(("calls", "failed", "proposed", "ideas", "used", "added", "with_refs"), 0)
+    sizes = {"sections": len(names), **sizes}
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "BioVidGen"}
     fmt = {"type": "json_schema", "json_schema": {"name": "paper_ideas", "strict": True, "schema": SCHEMA}}
     out: list[Idea] = []
@@ -122,6 +123,8 @@ def extract(
             try:
                 content = json.loads(answer.body)["choices"][0]["message"]["content"]
                 checked = check(name, section, text.references, content) if isinstance(content, str) else "BAD_OUTPUT"
+                if isinstance(checked, list):
+                    sizes["proposed"] += len(json.loads(content)["ideas"])
             except (ValueError, KeyError, IndexError, TypeError):
                 checked = "BAD_OUTPUT"
             got = checked if isinstance(checked, list) else None

@@ -179,5 +179,15 @@ def test_kg2_unit_06_resumir_reads_ideas(settings, token) -> None:
     assert asked
     rows = [e for e in recent(settings.db_path, 50) if e.op == "KG2.ideas"]
     assert len(rows) == 1 and rows[0].sizes and rows[0].sizes["calls"] == len(asked)
-    assert set(rows[0].sizes) == {"sections", "calls", "failed", "ideas", "used", "added", "with_refs", "stored"}
+    assert set(rows[0].sizes) == {
+        "sections",
+        "calls",
+        "failed",
+        "proposed",
+        "ideas",
+        "used",
+        "added",
+        "with_refs",
+        "stored",
+    }
     assert idea_edges(settings.db_path, PAGE_DOI) == []

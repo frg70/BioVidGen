@@ -95,7 +95,7 @@ def test_kg2_unit_03_ideas_check() -> None:
 def test_kg2_sec_02_ideas_call() -> None:
     """KG2-SEC-02 (rule 7) one call per section that has text, each with the ideas system prompt and only that
     section inside nonce delimiters, a strict schema, temperature 0, no tools; a section whose call fails does not
-    stop the others. Sizes only come back."""
+    stop the others. Sizes only come back, with how many ideas the model proposed."""
     sent: list[dict] = []
 
     def post(url: str, body: bytes, headers: dict[str, str]) -> Answer:
@@ -104,7 +104,8 @@ def test_kg2_sec_02_ideas_call() -> None:
         user = payload["messages"][1]["content"]
         if "Sección: results" in user:
             return reply("", status=503)
-        return reply(json.dumps({"ideas": [idea("Probamos recordatorios.", "We tested whether SMS reminders")]}))
+        return reply(json.dumps({"ideas": [idea("Probamos recordatorios.", "We tested whether SMS reminders"),
+                                           idea("Inventada.", "Not in the section at all")]}))  # fmt: skip
 
     got, sizes = ideas.extract(article(), KEY, post=post, sleep=lambda _: None, rand=lambda: 0.0)
     assert [(i.quote.section, i.status) for i in got] == [("introduction", "used")]
@@ -117,6 +118,7 @@ def test_kg2_sec_02_ideas_call() -> None:
     nonce = user.split("<<SECTION-", 1)[1].split(">>", 1)[0]
     assert f"<<END-{nonce}>>" in user and INTRO in user and RESULTS not in user
     assert sizes["sections"] == 2 and sizes["failed"] == 1 and sizes["ideas"] == 1 and sizes["with_refs"] == 0
+    assert sizes["proposed"] == 2  # what the model gave, so the share kept verbatim can be measured
     assert all(isinstance(v, int) for v in sizes.values())
     none, nsizes = ideas.extract(article({"abstract": INTRO}), KEY, post=post, sleep=lambda _: None, rand=lambda: 0.0)
     assert none == [] and nsizes["sections"] == 0
