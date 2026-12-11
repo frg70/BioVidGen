@@ -14,6 +14,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..db import connect
 from ..log import LogEntry, append
@@ -21,11 +22,14 @@ from ..scholarly import http
 from ..scholarly.check import latest
 from ..scholarly.contracts import Article
 from ..scholarly.resolve import Fetch, cached
-from ..summary.contracts import ArticleText
+from ..summary.contracts import ArticleText, Reference
 from ..summary.validate import get_latest_summary
 from . import landscape as ls
 from .contracts import BuildSummary
 from .extract import LEXICON_VERSION, ORDER, Extracted, extract
+
+if TYPE_CHECKING:
+    from .ideas import Idea  # ideas imports qa, which imports this module
 
 Node = tuple[str, str, str, dict]  # id, kind, label, body
 Edge = tuple[str, str, str, dict]  # src, rel, dst, body
@@ -45,7 +49,9 @@ SECTION_OF = {
 }
 FACT_KIND = {"HAS_DESIGN": "design", "USES_METHOD": "method", "ASSUMES": "assumed"}
 AI_RELS = ("PRODUCES", "SUPPORTS", "FILLS", "CONTRIBUTES_TO")  # ADR-0015 increment 4: internal, `links.py` proposes
-LINK_RELS = ("HAS_SECTION", "CONTAINS", "NEEDS", "BY", "TAGGED", "HAS_STATUS", *AI_RELS)  # a new summary clears links
+IDEA_RELS = ("USES", "ADDS", "PRESENT_IN", "BUILDS_ON")  # KG2 increment 3: `ideas.py` reads them, AI on only
+KEPT_RELS = (*AI_RELS, *IDEA_RELS)  # from the model: a rebuild keeps them while the paper has its AI structure
+LINK_RELS = ("HAS_SECTION", "CONTAINS", "NEEDS", "BY", "TAGGED", "HAS_STATUS", *KEPT_RELS)  # a new summary clears them
 MAX_TEXTS = 32
 RETAIN_DAYS = 90
 # (db path, doi) -> {section: text}. ponytail: one process-wide LRU; lost on restart, then MENTIONS searches sentences.
@@ -75,6 +81,7 @@ def forget(db: Path, doi: str) -> None:
     with connect(db) as c:
         c.execute("DELETE FROM kg_edges WHERE paper = ?", (doi,))
         c.executemany("DELETE FROM kg_nodes WHERE id = ?", [(i,) for i in _own(doi)])
+        _orphans(c)
 
 
 def expire(db: Path, now: float) -> None:
@@ -164,6 +171,7 @@ class GraphBuilder:
             c.execute(f"DELETE FROM kg_edges WHERE paper = ? AND rel IN ({marks})", (doi, *LINK_RELS))  # noqa: S608
             c.executemany("DELETE FROM kg_nodes WHERE id = ?", [(i,) for i in _own(doi)[1:]])
             _insert(c, doi, nodes, edges)
+            _orphans(c)
         sizes = {"sections": sum(r == "HAS_SECTION" for _, r, _, _ in edges), "edges": len(edges)}
         if run_id is not None:
             append(self._db, LogEntry(at=_iso(self._now()), run_id=run_id, op="KG1.link", sizes=sizes,
@@ -185,6 +193,48 @@ class GraphBuilder:
                 (doi, *AI_RELS),
             ).fetchone()[0]
         append(self._db, LogEntry(at=_iso(self._now()), run_id=run_id, op="KG1.links", sizes={**(sizes or {}),
+               "stored": stored}, duration_ms=0, outcome="ok", error_code=None))  # fmt: skip
+        return stored
+
+    def store_ideas(
+        self, doi: str, found: "list[Idea]", refs: list[Reference], run_id: str, sizes: dict[str, int] | None = None
+    ) -> int:
+        """KG2 increment 3: replaces the ideas the paper uses and adds. One idea node per folded statement and
+        references, shared across papers; the quote stays on the paper's own edge. Logs one KG2.ideas row, sizes
+        only. Returns how many ideas the paper reaches."""
+        paper = f"paper:{doi}"
+        with connect(self._db) as c:
+            if c.execute("SELECT 1 FROM kg_nodes WHERE id = ?", (paper,)).fetchone() is None:
+                return 0
+            cited = sorted({d for i in found if i.status == "used" for d in i.refs})
+            marks = ",".join("?" * len(cited))
+            sql = (
+                "SELECT json_extract(body, '$.doi'), json_extract(body, '$.year') FROM kg_nodes "  # noqa: S608 (marks: "?,?…")
+                f"WHERE kind = 'work' AND json_extract(body, '$.doi') IN ({marks})"
+            )
+            years = dict(c.execute(sql, cited).fetchall()) if cited else {}
+        years = {r.doi: r.year for r in refs if r.doi} | {d: y for d, y in years.items() if y}  # OpenAlex wins
+        nodes: list[Node] = []
+        edges: list[Edge] = []
+        ids = [_idea_id(i) for i in found]
+        for i, iid in zip(found, ids, strict=True):
+            nodes.append((iid, "idea", i.statement, {}))
+            edges.append((paper, "USES" if i.status == "used" else "ADDS", iid, {"quote": i.quote.model_dump()}))
+            for d in i.refs if i.status == "used" else []:
+                nodes.append((f"ref:{d}", "reference", d, {"doi": d, "year": years.get(d)}))
+                edges.append((iid, "PRESENT_IN", f"ref:{d}", {}))
+        # ponytail: an added idea builds on every used idea of its section; AI pairs later, measured on the gold set.
+        for a, ai in zip(found, ids, strict=True):
+            for u, ui in zip(found, ids, strict=True):
+                if a.status == "added" and u.status == "used" and a.quote.section == u.quote.section and ai != ui:
+                    edges.append((ai, "BUILDS_ON", ui, {"basis": "same_section"}))
+        marks = ",".join("?" * len(IDEA_RELS))
+        with connect(self._db) as c:
+            c.execute(f"DELETE FROM kg_edges WHERE paper = ? AND rel IN ({marks})", (doi, *IDEA_RELS))  # noqa: S608
+            _insert(c, doi, nodes, edges)
+            _orphans(c)
+        stored = len(set(ids))
+        append(self._db, LogEntry(at=_iso(self._now()), run_id=run_id, op="KG2.ideas", sizes={**(sizes or {}),
                "stored": stored}, duration_ms=0, outcome="ok", error_code=None))  # fmt: skip
         return stored
 
@@ -286,6 +336,11 @@ def _fold(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c)).strip()
 
 
+def _idea_id(i: "Idea") -> str:
+    key = "\n".join([_fold(i.statement), *sorted(i.refs)])
+    return f"idea:{hashlib.sha256(key.encode()).hexdigest()[:16]}"
+
+
 def _sections(doi: str, facts: list[tuple[str, str, dict]], db: Path) -> tuple[list[Node], list[Edge]]:
     summary = get_latest_summary(db, doi)
     if summary is None or summary.provider == "stub":
@@ -336,13 +391,14 @@ def _sections(doi: str, facts: list[tuple[str, str, dict]], db: Path) -> tuple[l
 
 
 def _write(db: Path, doi: str, nodes: list[Node], edges: list[Edge]) -> None:
-    keep = AI_RELS if any(r == "HAS_SECTION" for _, r, _, _ in edges) else ()  # links live while the structure does
+    keep = KEPT_RELS if any(r == "HAS_SECTION" for _, r, _, _ in edges) else ()  # they live while the structure does
     with connect(db) as c:
         marks = ",".join("?" * len(keep))
         c.execute(f"DELETE FROM kg_edges WHERE paper = ? AND rel NOT IN ({marks})", (doi, *keep))  # noqa: S608
         c.executemany("DELETE FROM kg_nodes WHERE id = ?", [(i,) for i in _own(doi)[1:]])
         _insert(c, doi, nodes, edges)
         _prune(c, doi)
+        _orphans(c)
 
 
 def _prune(c: sqlite3.Connection, doi: str) -> None:
@@ -353,6 +409,14 @@ def _prune(c: sqlite3.Connection, doi: str) -> None:
               src NOT IN (SELECT dst FROM kg_edges WHERE paper = ? AND rel = 'CONTAINS')
               OR dst NOT IN (SELECT dst FROM kg_edges WHERE paper = ? AND rel IN ('CONTAINS', 'IN_TOPIC')))""",  # noqa: S608
         (doi, *AI_RELS, doi, doi),
+    )
+
+
+def _orphans(c: sqlite3.Connection) -> None:
+    """Deletes ideas and references no edge reaches any more: they hold model text read from a forgotten paper."""
+    c.execute(
+        "DELETE FROM kg_nodes WHERE kind IN ('idea', 'reference') "
+        "AND NOT EXISTS (SELECT 1 FROM kg_edges WHERE dst = kg_nodes.id)"
     )
 
 

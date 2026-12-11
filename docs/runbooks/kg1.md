@@ -95,3 +95,10 @@ Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py`, `
 - Migration 6 widens `kg_edges_dst` to `(dst, rel, paper, src)`: section edges doubled `kg_edges` and CONNECTIONS (a self-join) slowed ~40% from table lookups; covering, it is ~25% faster than before sections. KG1-PERF-03 checks the plan.
 - Not yet: prerequisite background sections, claim-to-claim links, the graph walk for KGQ (ADR-0015 questions). `mutation_run.py --unit kg1` has not been rerun on this code (nightly will).
 
+
+## Idea graph (KG2, ADR-0015 increments 2–3, 2026-12-11)
+- **What:** after an AI Resumir has answered, a background task reads each body section as ideas (`graph/ideas.py`, one call per section, prompt `ideas.v1.txt`, QFB review pending) and `GraphBuilder.store_ideas` writes them: `paper USES|ADDS idea` (quote on that edge), `idea PRESENT_IN ref:<doi>` (year: OpenAlex work's if fetched, else the reference list's), `added BUILDS_ON used` within one section.
+- **Shared:** one idea node per folded statement + references, so papers meet at an idea only when both match exactly. Ideas and references no edge reaches are deleted (forget, rebuild, a new summary).
+- **Lifecycle:** cleared by each new summary (the AI one refills them), kept by a rebuild while the AI structure exists, gone with a stub summary.
+- **Logs:** one `KG2.ideas` row per Resumir: sections, calls, failed, ideas, used, added, with_refs, stored. `failed` = sections whose calls all failed; `stored` 0 with `calls` > 0 means the model gave no idea with a verbatim quote.
+- **Cost:** up to 5 more model calls per AI Resumir (one per body section, plus the fallback model on refusal). The student does not wait for them.

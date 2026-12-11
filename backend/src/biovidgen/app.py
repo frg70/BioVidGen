@@ -12,12 +12,13 @@ from fastapi import FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.background import BackgroundTask
 
 from . import __version__
 from .config import Settings
 from .db import migrate
 from .graph import build as graph_store
-from .graph import links, qa
+from .graph import ideas, links, qa
 from .graph.build import GraphBuilder, abstract_text
 from .graph.contracts import CribaAnswer
 from .graph.criba import answer as criba_answer
@@ -217,7 +218,14 @@ def create_app(
                 else:
                     append(settings.db_path, LogEntry(at=_now(), run_id=run_id, op="KG1.links", outcome="error",
                            error_code=got, duration_ms=0, sizes=lsizes))  # fmt: skip
-        return JSONResponse(result.model_dump(mode="json"))
+        later = BackgroundTask(read_ideas, text, key, run_id) if key else None  # one call per section: after the answer
+        return JSONResponse(result.model_dump(mode="json"), background=later)
+
+    def read_ideas(text: ArticleText, key: str, run_id: str) -> None:
+        """KG2 increment 3: the paper's ideas, read section by section and stored in the graph (AI on only)."""
+        found, sizes = ideas.extract(text, key, provider=chosen, post=post)
+        with contextlib.suppress(sqlite3.Error):
+            graph.store_ideas(text.doi_norm, found, text.references, run_id, sizes)
 
     @app.get("/api/v1/provider")
     def provider() -> dict[str, object]:
