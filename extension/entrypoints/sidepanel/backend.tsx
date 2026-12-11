@@ -35,6 +35,8 @@ function PairForm({ view, moveFocus, onPair }: Pick<Props, 'view' | 'moveFocus' 
   const error = view === 'BAD_TOKEN_FORMAT' ? t('backendBadToken') : view === 'TOKEN_REJECTED' ? t('backendRejected') : null;
   return (
     <form
+      class="card onboarding"
+      aria-labelledby="pair-title"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -43,8 +45,16 @@ function PairForm({ view, moveFocus, onPair }: Pick<Props, 'view' | 'moveFocus' 
         input.current?.focus(); // a keyboard user can correct it right away
       }}
     >
-      <p>{t('backendPairHelp')}</p>
-      <label for="pair-token">{t('backendPairLabel')}</label>{' '}
+      <h3 id="pair-title">{t('backendPairTitle')}</h3>
+      <p class="card-intro">{t('backendPairWhy')}</p>
+      <ol>
+        <li>
+          {t('backendPairStep1')} <code>%LOCALAPPDATA%\BioVidGen\token</code>
+        </li>
+        <li>{t('backendPairStep2')}</li>
+        <li>{t('backendPairStep3')}</li>
+      </ol>
+      <label for="pair-token">{t('backendPairLabel')}</label>
       <input
         ref={input}
         id="pair-token"
@@ -55,8 +65,12 @@ function PairForm({ view, moveFocus, onPair }: Pick<Props, 'view' | 'moveFocus' 
         aria-invalid={error !== null}
         aria-describedby={error ? 'pair-token-error' : undefined}
         onInput={(event) => setValue(event.currentTarget.value)}
-      />{' '}
-      <button type="submit">{t('backendPairSubmit')}</button>
+      />
+      <div class="actions">
+        <button class="primary" type="submit">
+          {t('backendPairSubmit')}
+        </button>
+      </div>
       {error ? (
         <p id="pair-token-error" role="alert">
           {error}
@@ -68,11 +82,12 @@ function PairForm({ view, moveFocus, onPair }: Pick<Props, 'view' | 'moveFocus' 
 
 /** Backend state in the side panel. Detection and manual DOI work without it, so it never blocks them. */
 export function BackendStatus({ view, extensionId, moveFocus, onRetry, onPair }: Props) {
-  if (view === 'checking') return <p role="status">{t('backendChecking')}</p>;
-  if (view === 'paired') return <p role="status">{t('backendPaired')}</p>;
+  if (view === 'checking') return <p class="connection" role="status">{t('backendChecking')}</p>;
+  if (view === 'paired') return <p class="connection" data-state="paired" role="status">{t('backendPaired')}</p>;
   if (view === 'BACKEND_OFF' || view === 'WRONG_ORIGIN') {
     return (
-      <section>
+      <section class="card" aria-labelledby="backend-off-title">
+        <h3 id="backend-off-title">{t('backendOffTitle')}</h3>
         <p role="status">{view === 'BACKEND_OFF' ? t('backendOff') : t('backendWrongOrigin', extensionId)}</p>
         <Retry moveFocus={moveFocus} onRetry={onRetry} />
       </section>

@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from './fixtures';
+
+const read = (p: string) => JSON.parse(readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8'));
+const CRIBA = read('../../fixtures/backend/criba-answers.json') as Record<string, Record<string, unknown>>;
+const DOI = '10.1371/journal.pone.0230548';
+const URL_ = `https://journals.plos.org/plosone/article?id=${DOI}`;
+const TOKEN = 'b'.repeat(64);
+const HOSTILE = '<img src=x onerror=alert(1)>Insect ecology';
+
+test('VW1 question box and Mapa: typed words reach the right graph question; the map draws counts and opens each list as text', async ({
+  context,
+  extensionId,
+  serviceWorker,
+  sites,
+  backend,
+  egress,
+}) => {
+  sites.set(URL_, `<!doctype html><html lang="en"><head><meta name="citation_doi" content="${DOI}"><meta name="citation_title" content="Adherence trial"></head><body><p>x</p></body></html>`);
+  backend.state = 'on';
+  backend.token = TOKEN;
+  const answer = (q: string, items: unknown[] = (CRIBA.BUILDS_ON as { items: unknown[] }).items) => ({ ...CRIBA.BUILDS_ON, question: q, doi: DOI, items });
+  backend.cribas.set(`${DOI}|SAMPLE`, { ...CRIBA.DESIGN, question: 'SAMPLE', doi: DOI });
+  backend.cribas.set(`${DOI}|FIELD`, answer('FIELD', ['Life Sciences', HOSTILE].map((text) => ({ text, provenance: 'landscape', key: null, quote: null, source: null }))));
+  for (const q of ['BUILDS_ON', 'CITED_BY']) backend.cribas.set(`${DOI}|${q}`, answer(q));
+  for (const q of ['RELATED', 'CONNECTIONS']) backend.cribas.set(`${DOI}|${q}`, answer(q, []));
+  backend.cribas.set(`${DOI}|CONTRIBUTION`, { ...CRIBA.GAP, question: 'CONTRIBUTION', doi: DOI });
+  backend.cribas.set(`${DOI}|ASSUMED`, { ...CRIBA.ASSUMED, doi: DOI });
+
+  await serviceWorker.evaluate(async (token) => {
+    const chrome = (globalThis as unknown as { chrome: { storage: { local: { set(items: object): Promise<void> } } } }).chrome;
+    await chrome.storage.local.set({ backendToken: token });
+  }, TOKEN);
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panel.getByRole('status')).toHaveText('Conectado a BioVidGen en esta computadora.');
+  const paper = await context.newPage();
+  await paper.goto(URL_);
+  await paper.bringToFront();
+
+  const criba = panel.getByRole('region', { name: 'Criba: preguntas sobre el artículo' });
+  await criba.getByLabel('Tu pregunta').fill('¿Cuántos pacientes participaron?');
+  await criba.getByRole('button', { name: 'Preguntar' }).click();
+  await expect(criba.getByRole('status').getByRole('heading')).toHaveText('¿Con cuántos participantes?');
+
+  const map = panel.getByRole('region', { name: 'Mapa del artículo' });
+  await map.getByRole('button', { name: 'Dibujar el mapa' }).click();
+  await expect(map.getByRole('img')).toBeVisible();
+  await expect(map.getByRole('link', { name: 'Se apoya en: 2' })).toBeVisible();
+  await expect(map.getByRole('link', { name: 'Relacionados: 0' })).toBeVisible();
+  await expect(map.getByText(`Life Sciences › ${HOSTILE}`)).toBeVisible(); // text, not markup (SYS-SEC-20)
+  await expect(map.locator('img')).toHaveCount(0);
+
+  await map.getByRole('link', { name: 'Lo citan: 2' }).click();
+  const cited = map.locator('#map-CITED_BY');
+  await expect(cited).toHaveAttribute('open', '');
+  await expect(cited.getByRole('link', { name: '10.5555/w1' })).toBeVisible();
+
+  const criba_ = egress.filter((r) => new URL(r.url).pathname === '/api/v1/criba').map((r) => new URL(r.url).searchParams.get('q'));
+  expect(criba_.slice(1).sort()).toEqual(['ASSUMED', 'BUILDS_ON', 'CITED_BY', 'CONNECTIONS', 'CONTRIBUTION', 'FIELD', 'RELATED']);
+});

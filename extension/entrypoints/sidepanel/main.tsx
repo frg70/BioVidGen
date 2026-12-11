@@ -1,4 +1,6 @@
 import { render } from 'preact';
+import './styles.css';
+import { t } from '../../src/core/i18n';
 import { browser } from 'wxt/browser';
 import { createDefaultBackendClient, type BackendResult } from '../../src/backend/client';
 import { openDb, requestPersistence } from '../../src/core/db/index';
@@ -43,9 +45,13 @@ const env = (): Env => ({
 });
 function draw() {
   if (!root) return;
+  const connected = backendView === 'paired' || backendView === 'checking';
+  const backendStatus = <BackendStatus view={backendView} extensionId={browser.runtime.id} moveFocus={studentActed} {...backendActions} />;
   render(
-    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null} ask={backendView === 'paired' ? askCriba : null} summarise={backendView === 'paired' ? summarise : null}>
-      <BackendStatus view={backendView} extensionId={browser.runtime.id} moveFocus={studentActed} {...backendActions} />
+    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null} ask={backendView === 'paired' ? askCriba : null} summarise={backendView === 'paired' ? summarise : null}
+      connection={connected ? backendStatus : <p class="connection" data-state="off">{t('backendNotConnected')}</p>}
+      notice={connected ? null : backendStatus}
+    >
       {logSink ? <Diagnostics logs={logSink.list} env={env} /> : null}
     </PaperView>,
     root,

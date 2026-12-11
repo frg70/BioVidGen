@@ -98,7 +98,14 @@ Update this file at the end of every working session, in the same PR as the work
 - [x] **VW5 Diagnostics** (2026-12-10): collapsed section in the panel; last 200 log entries, filter, copy as whitelisted JSON (no token or text possible); 4 unit + 1 e2e.
 - [x] **VW3 Options, basic** (2026-12-10): privacy table from the egress allowlist (SYS-SEC-05; a host without a row fails to compile); clear the extension's data with confirmation (stores + token). Providers and keys wait for OP5 (S1/S5, D35); backend data is cleared by deleting its folder (no endpoint).
 - 2026-12-10: timing tests (OP4-PERF-01, OP5V-PERF-01, OP5V-FUZZ-01) fail on this machine while CPU sits at 100% from processes outside the project (`weab`, VS Code, Firefox); they fail the same way on the previous commit. Not re-verified on an idle machine.
-- [ ] **Next:** VW1 Paper panel (owner: the panel needs a real design, a graph view and a question box; the spec has no graph view yet).
+- [x] **VW1 Paper panel, P0 design** (2026-12-10; D43). Before this the panel had no CSS at all:
+  - layout: top bar → pairing card when needed → paper card → status band → Resumen → Criba → Mapa → diagnostics; one token set (`sidepanel/styles.css`, teal accent, warm paper, serif titles and quotes);
+  - the title falls back to OpenAlex's when the page gives none; 6 keywords plus a toggle;
+  - **question box**: `routeQuestion` (es/en cues) → a criba question, an acronym → ABBREVIATION, else MENTIONS of the key term. Free-form answers wait for ADR-0013;
+  - **Mapa**: 7 criba questions → field path, SVG diagram (this paper; builds on, cited by, related, your articles), lists, adds and assumes. No new endpoint;
+  - checked by screenshots at 360 and 480 px; 208 unit tests, 38 e2e (incl. `vw1.spec.ts`). No axe run yet.
+- 2026-12-10: with the machine less loaded, all timing tests passed again (unit 208/208, e2e 37/37 incl. OP4-PERF-01).
+- [ ] **Next:** P0 exit checks (one paper detection → export on 3 publishers; gates green; spike numbers into the ADRs), then OP5 with a real provider after S1/S5 (owner decisions: default provider, key move D35).
 - [ ] **P0 exit:**
   - one paper flows from detection to export on 3 publishers;
   - OP5V has 0 false accepts on the adversarial set;

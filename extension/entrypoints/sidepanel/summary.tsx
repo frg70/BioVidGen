@@ -26,11 +26,14 @@ export function Summary({ doi, pageTitle, summarise }: { doi: string; pageTitle:
     void summarise.run(doi).then(setResult);
   };
   return (
-    <section aria-labelledby="summary-title">
+    <section class="card" aria-labelledby="summary-title">
       <h3 id="summary-title">{t('summaryTitle')}</h3>
-      <button type="button" onClick={run} disabled={result === 'running'}>
-        {t('summaryRun')}
-      </button>
+      <p class="card-intro">{t('summaryIntro')}</p>
+      <div class="actions">
+        <button class="primary" type="button" onClick={run} disabled={result === 'running'} aria-busy={result === 'running'}>
+          {t('summaryRun')}
+        </button>
+      </div>
       <div role="status" aria-live="polite">
         {result === 'running' ? <p>{t('summaryRunning')}</p> : null}
         {result !== null && result !== 'running' && !result.ok ? (
@@ -42,14 +45,18 @@ export function Summary({ doi, pageTitle, summarise }: { doi: string; pageTitle:
             const s = result.value.sections[slot];
             if (!s) return null;
             return (
-              <article key={slot} aria-labelledby={`summary-${slot}`}>
+              <article class="slot" key={slot} aria-labelledby={`summary-${slot}`}>
                 <h4 id={`summary-${slot}`}>{t(`summarySlot_${slot}` as MessageKey)}</h4>
                 <p>
-                  <small>{t(`summaryStatus_${s.status}` as MessageKey)}</small>
+                  <span class="badge" data-status={s.status}>
+                    {t(`summaryStatus_${s.status}` as MessageKey)}
+                  </span>
                 </p>
                 <p>{s.summaryEs}</p>
                 {s.evidence.map((e, i) => (
-                  <blockquote key={i}>{e.quote}</blockquote>
+                  <blockquote key={i}>
+                    {e.quote}
+                  </blockquote>
                 ))}
               </article>
             );
@@ -98,14 +105,16 @@ function Export({ doi, pageTitle, summary, actions }: { doi: string; pageTitle: 
     );
   };
   return (
-    <div>
+    <div class="slot">
       <label>
         <input type="checkbox" checked={unverified} onChange={(e) => setUnverified(e.currentTarget.checked)} />
         {t('exportIncludeUnverified')}
       </label>
-      <button type="button" onClick={copy} disabled={sources === null}>
-        {t('exportCopy')}
-      </button>
+      <div class="actions">
+        <button type="button" onClick={copy} disabled={sources === null}>
+          {t('exportCopy')}
+        </button>
+      </div>
       <p role="status" aria-live="polite">
         {said ? t(said) : null}
       </p>

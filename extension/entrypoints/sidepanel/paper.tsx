@@ -9,6 +9,7 @@ import type { Result } from '../../src/core/result';
 import type { PanelState } from '../../src/detect/panel-tracker';
 import { statusView, type StatusLine } from '../../src/scholarly/status-text';
 import { Criba, type Ask } from './criba';
+import { PaperMap } from './map';
 import { Summary, type Summarise } from './summary';
 
 /** VW1 header. Page strings render as text, never as HTML (rule 3). */
@@ -37,6 +38,7 @@ interface Actions {
 }
 
 const AUTHORS_SHOWN = 10;
+const KEYWORDS_SHOWN = 6;
 const TYPES: Record<string, MessageKey> = {
   article: 'articleType_article',
   review: 'articleType_review',
@@ -50,21 +52,24 @@ function authorsLine(authors: Article['authors']): string {
 }
 
 /** OP3 header: what OpenAlex knows about the DOI. Every value is rendered as text (rule 3, OP3-SEC-02). */
-function ArticleMeta({ doi, lookup, showTitle }: { doi: string; lookup: Lookup; showTitle: boolean }) {
+function ArticleMeta({ doi, lookup, onTitle }: { doi: string; lookup: Lookup; onTitle: (title: string) => void }) {
   const [result, setResult] = useState<Result<Resolved, ArticleCode> | null>(null);
+  const [allKeywords, setAllKeywords] = useState(false);
   useEffect(() => {
     let current = true; // a slow answer for a DOI the student has left is dropped
     setResult(null);
     void lookup(doi).then((r) => {
-      if (current) setResult(r);
+      if (!current) return;
+      setResult(r);
+      if (r.ok && r.value.article.title) onTitle(r.value.article.title); // the header shows it when the page gave none
     });
     return () => {
       current = false;
     };
-  }, [doi, lookup]);
+  }, [doi, lookup, onTitle]);
 
   let body;
-  if (result === null) body = <p>{t('articleLoading')}</p>;
+  if (result === null) body = <p class="note" aria-busy="true">{t('articleLoading')}</p>;
   else if (!result.ok) body = <p>{t(result.code === 'NOT_FOUND' ? 'articleNotFound' : 'articleUnavailable')}</p>;
   else {
     const { article: a, stale } = result.value;
@@ -75,16 +80,31 @@ function ArticleMeta({ doi, lookup, showTitle }: { doi: string; lookup: Lookup; 
       <>
         {a.matchedDoi ? <p>{t('articleMatched', a.matchedDoi)}</p> : null}
         <dl>
-          {showTitle && a.title ? <Field label={t('articleTitle')} value={a.title} /> : null}
           <Field label={t('articleAuthors')} value={a.authors.length > 0 ? authorsLine(a.authors) : t('articleNoAuthors')} />
           {a.journal ? <Field label={t('articleJournal')} value={a.journal} /> : null}
           {a.year !== null ? <Field label={t('articleYear')} value={String(a.year)} /> : null}
           {type ? <Field label={t('articleType')} value={type} /> : null}
-          {a.keywords.length > 0 ? <Field label={t('articleKeywords')} value={a.keywords.map((k) => k.term).join(', ')} /> : null}
+          {a.keywords.length > 0 ? (
+            <div>
+              <dt>{t('articleKeywords')}</dt>
+              <dd class="tags">
+                {(allKeywords ? a.keywords : a.keywords.slice(0, KEYWORDS_SHOWN)).map((k) => (
+                  <span class="tag" key={k.term}>
+                    {k.term}
+                  </span>
+                ))}
+                {a.keywords.length > KEYWORDS_SHOWN ? (
+                  <button type="button" class="more" aria-expanded={allKeywords} onClick={() => setAllKeywords(!allKeywords)}>
+                    {allKeywords ? t('articleFewerKeywords') : t('articleMoreKeywords', String(a.keywords.length - KEYWORDS_SHOWN))}
+                  </button>
+                ) : null}
+              </dd>
+            </div>
+          ) : null}
           {a.primaryTopic ? <Field label={t('articleTopic')} value={a.primaryTopic.name} /> : null}
         </dl>
-        {stale ? <p>{t('articleStale', a.fetchedAt.slice(0, 10))}</p> : null}
-        <p>{t('articleSource')}</p>
+        {stale ? <p class="note">{t('articleStale', a.fetchedAt.slice(0, 10))}</p> : null}
+        <p class="note">{t('articleSource')}</p>
       </>
     );
   }
@@ -129,7 +149,7 @@ function StatusChip({ doi, check }: { doi: string; check: Check }) {
   }, [doi, check]);
 
   let body;
-  if (result === null) body = <p>{t('statusChecking')}</p>;
+  if (result === null) body = <p aria-busy="true">{t('statusChecking')}</p>;
   else if (!result.ok) body = <p>{t('statusUnavailable')}</p>;
   else {
     const view = statusView(result.value, t);
@@ -152,7 +172,7 @@ function StatusChip({ doi, check }: { doi: string; check: Check }) {
     );
   }
   return (
-    <section aria-labelledby="status-heading">
+    <section class="status-band" aria-labelledby="status-heading">
       <h3 id="status-heading">{t('statusHeading')}</h3>
       <div aria-live="polite">{body}</div>
     </section>
@@ -216,21 +236,27 @@ function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, summari
 
   const doi = page.doiSource === 'regex' ? picked : (page.doi ?? picked);
   const hasId = Boolean(doi || page.pmid || page.pmcid);
+  const [lookedUpTitle, setLookedUpTitle] = useState<string | null>(null);
   return (
-    <section>
-      <h2 ref={heading} tabIndex={-1}>
-        {page.title ?? t(manual ? 'panelManualTitle' : 'panelUntitled')}
+    <>
+    <section class="card paper" aria-labelledby="paper-title">
+      <h2 id="paper-title" ref={heading} tabIndex={-1}>
+        {page.title ?? lookedUpTitle ?? t(manual ? 'panelManualTitle' : 'panelUntitled')}
       </h2>
-      <dl>
-        {doi ? <Field label={t('panelDoi')} value={doi} /> : null}
+      {doi && lookup ? <ArticleMeta doi={doi} lookup={lookup} onTitle={setLookedUpTitle} /> : null}
+      <dl class="ids">
+        {doi ? (
+          <div>
+            <dt>{t('panelDoi')}</dt>
+            <dd>
+              <DoiLink doi={doi} />
+            </dd>
+          </div>
+        ) : null}
         {page.version ? <Field label={t('panelVersion')} value={String(page.version)} /> : null}
         {page.pmid ? <Field label={t('panelPmid')} value={page.pmid} /> : null}
         {page.pmcid ? <Field label={t('panelPmcid')} value={page.pmcid} /> : null}
       </dl>
-      {doi && check ? <StatusChip doi={doi} check={check} /> : null}
-      {doi && lookup ? <ArticleMeta doi={doi} lookup={lookup} showTitle={!page.title} /> : null}
-      {doi && summarise && !manual ? <Summary key={doi} doi={doi} pageTitle={page.title ?? null} summarise={summarise} /> : null}
-      {doi && ask ? <Criba key={doi} doi={doi} ask={ask} /> : null}
       {manual ? (
         <p>
           {lookup ? null : <>{t('panelManualNote')} </>}
@@ -262,6 +288,11 @@ function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, summari
       {!hasId && options.length === 0 ? <p>{t('panelNoId')}</p> : null}
       {!hasId ? <ManualDoi onEnterDoi={onEnterDoi} focusOnMount={focusForm} /> : null}
     </section>
+    {doi && check ? <StatusChip doi={doi} check={check} /> : null}
+    {doi && summarise && !manual ? <Summary key={doi} doi={doi} pageTitle={page.title ?? lookedUpTitle} summarise={summarise} /> : null}
+    {doi && ask ? <Criba key={doi} doi={doi} ask={ask} /> : null}
+    {doi && ask ? <PaperMap key={doi} doi={doi} ask={ask} /> : null}
+    </>
   );
 }
 
@@ -274,21 +305,26 @@ function PageBody({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise
     onClearDoi();
   };
   if (page?.kind === 'article') return <ArticlePage key={page.url} page={page} onEnterDoi={onEnterDoi} onClearDoi={clear} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} summarise={summarise ?? null} focusForm={cleared} />;
-  if (page?.kind === 'result_list') return <p>{t('panelList', String(page.resultIds.length))}</p>;
+  if (page?.kind === 'result_list') return <p class="card">{t('panelList', String(page.resultIds.length))}</p>;
   return (
-    <>
+    <section class="card">
       <p>{t('panelEmpty')}</p>
       {state.tabId !== null ? <ManualDoi onEnterDoi={onEnterDoi} focusOnMount={cleared} /> : null}
-    </>
+    </section>
   );
 }
 
-export function PaperView({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise, children }: { state: PanelState; children?: ComponentChildren } & Actions) {
+export function PaperView({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise, connection, notice, children }: { state: PanelState; connection?: ComponentChildren; notice?: ComponentChildren; children?: ComponentChildren } & Actions) {
   return (
     <main>
-      <h1>{t('panelTitle')}</h1>
+      <header class="topbar">
+        <h1>{t('panelTitle')}</h1>
+        {connection}
+      </header>
+      {notice}
       <PageBody key={state.navigation} state={state} onEnterDoi={onEnterDoi} onClearDoi={onClearDoi} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} summarise={summarise ?? null} />
       {children}
+      <p class="disclaimer">{t('panelDisclaimer')}</p>
     </main>
   );
 }

@@ -19,7 +19,7 @@ export function Diagnostics({ logs, env }: { logs: () => Promise<LogEntry[]>; en
     );
   };
   return (
-    <details onToggle={(e) => (e.currentTarget.open ? load() : undefined)}>
+    <details class="diagnostics" onToggle={(e) => (e.currentTarget.open ? load() : undefined)}>
       <summary>{t('diagTitle')}</summary>
       <p>{t('diagIntro')}</p>
       <label>

@@ -1,0 +1,143 @@
+import { useState } from 'preact/hooks';
+import type { CribaAnswer, CribaItem, CribaQuestion } from '../../src/contracts/criba';
+import { t, type MessageKey } from '../../src/core/i18n';
+import type { Ask } from './criba';
+
+type Loaded = Partial<Record<CribaQuestion, CribaAnswer>>;
+const ASKED: CribaQuestion[] = ['FIELD', 'BUILDS_ON', 'CITED_BY', 'RELATED', 'CONNECTIONS', 'CONTRIBUTION', 'ASSUMED'];
+
+// Satellite nodes around "this paper", in reading order (left: what it stands on, right: who builds on it).
+const NODES: { q: CribaQuestion; x: number; y: number; label: MessageKey }[] = [
+  { q: 'BUILDS_ON', x: 58, y: 110, label: 'mapBuildsOn' },
+  { q: 'CITED_BY', x: 262, y: 110, label: 'mapCitedBy' },
+  { q: 'RELATED', x: 160, y: 196, label: 'mapRelated' },
+  { q: 'CONNECTIONS', x: 160, y: 24, label: 'mapConnections' },
+];
+const W = 104;
+const H = 36;
+
+function Work({ item }: { item: CribaItem }) {
+  const doi = item.source?.doi;
+  return (
+    <li>
+      {item.text}
+      {item.source?.year ? ` (${item.source.year})` : ''}
+      {doi ? (
+        <>
+          {' '}
+          <a href={`https://doi.org/${encodeURI(doi).replace(/[?#]/g, encodeURIComponent)}`} target="_blank" rel="noreferrer">
+            {doi}
+          </a>
+        </>
+      ) : null}
+    </li>
+  );
+}
+
+function Group({ id, title, answer, quotes }: { id: string; title: string; answer: CribaAnswer | undefined; quotes?: boolean }) {
+  const items = answer?.items ?? [];
+  return (
+    <details class="group" id={id}>
+      <summary>{`${title} (${items.length})`}</summary>
+      {items.length === 0 ? <p class="note">{t(answer?.landscape === 'unavailable' ? 'cribaLandscapeDown' : 'mapNone')}</p> : null}
+      <ul>
+        {items.map((item, i) =>
+          quotes ? (
+            <li key={i}>
+              {item.quote ? <blockquote>{item.quote.text}</blockquote> : item.text}
+              {item.provenance === 'background' ? <small class="note">{t('cribaBackground')}</small> : null}
+            </li>
+          ) : (
+            <Work key={i} item={item} />
+          ),
+        )}
+      </ul>
+    </details>
+  );
+}
+
+/** A node opens its list below and moves focus there, instead of only scrolling to a closed <details>. */
+function openGroup(e: Event, id: string) {
+  const group = document.getElementById(id);
+  if (!(group instanceof HTMLDetailsElement)) return;
+  e.preventDefault();
+  group.open = true;
+  group.querySelector('summary')?.focus();
+  group.scrollIntoView({ block: 'nearest' });
+}
+
+/**
+ * VW1 Mapa: the paper graph (KG1) drawn around this paper: its field, the works it builds on, the works that cite it,
+ * related works, other papers built on this machine, and what it adds and assumes. Asked only on click.
+ */
+export function PaperMap({ doi, ask }: { doi: string; ask: Ask }) {
+  const [state, setState] = useState<'idle' | 'loading' | 'failed' | Loaded>('idle');
+  const load = () => {
+    setState('loading');
+    void Promise.all(ASKED.map((q) => ask(doi, q))).then((answers) => {
+      const loaded: Loaded = {};
+      answers.forEach((a, i) => {
+        const q = ASKED[i];
+        if (a.ok && q) loaded[q] = a.value;
+      });
+      setState(Object.keys(loaded).length === 0 ? 'failed' : loaded);
+    });
+  };
+  const data = typeof state === 'object' ? state : null;
+  const count = (q: CribaQuestion) => data?.[q]?.items.length ?? 0;
+  const path = data?.FIELD?.items.map((i) => i.text) ?? [];
+
+  return (
+    <section class="card map" aria-labelledby="map-title" aria-busy={state === 'loading'}>
+      <h3 id="map-title">{t('mapTitle')}</h3>
+      <p class="card-intro">{t('mapIntro')}</p>
+      {data === null ? (
+        <div class="actions">
+          <button class="primary" type="button" onClick={load} disabled={state === 'loading'}>
+            {t(state === 'loading' ? 'mapLoading' : 'mapLoad')}
+          </button>
+        </div>
+      ) : null}
+      {state === 'failed' ? <p role="alert">{t('cribaUnavailable')}</p> : null}
+      {data ? (
+        <>
+          {path.length ? (
+            <p class="path">
+              <strong>{t('mapField')}</strong> {path.join(' › ')}
+            </p>
+          ) : null}
+          {data.BUILDS_ON?.textSource === 'abstract_only' ? <p class="note">{t('cribaAbstractOnly')}</p> : null}
+          <svg viewBox="0 0 320 220" role="img" aria-labelledby="map-svg-title">
+            <title id="map-svg-title">{t('mapSvgTitle', NODES.map((n) => `${t(n.label)} ${count(n.q)}`).join(', '))}</title>
+            {NODES.map((n) => (
+              <line key={n.q} class="edge" x1={160} y1={110} x2={n.x} y2={n.y} />
+            ))}
+            <g class="node center">
+              <rect x={160 - W / 2} y={110 - H / 2} width={W} height={H} rx={6} />
+              <text x={160} y={114} text-anchor="middle">
+                {t('mapThis')}
+              </text>
+            </g>
+            {NODES.map((n) => (
+              <a key={n.q} class="node" href={`#map-${n.q}`} aria-label={`${t(n.label)}: ${count(n.q)}`} onClick={(e) => openGroup(e, `map-${n.q}`)}>
+                <rect x={n.x - W / 2} y={n.y - H / 2} width={W} height={H} rx={6} />
+                <text x={n.x} y={n.y - 2} text-anchor="middle">
+                  {t(n.label)}
+                </text>
+                <text class="count" x={n.x} y={n.y + 12} text-anchor="middle">
+                  {String(count(n.q))}
+                </text>
+              </a>
+            ))}
+          </svg>
+          {NODES.map((n) => (
+            <Group key={n.q} id={`map-${n.q}`} title={t(n.label)} answer={data[n.q]} />
+          ))}
+          <Group id="map-CONTRIBUTION" title={t('mapContributes')} answer={data.CONTRIBUTION} quotes />
+          <Group id="map-ASSUMED" title={t('mapAssumes')} answer={data.ASSUMED} quotes />
+          <p class="note">{t('cribaLandscape')}</p>
+        </>
+      ) : null}
+    </section>
+  );
+}
