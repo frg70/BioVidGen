@@ -133,6 +133,8 @@ Bad:
 
 Then (2026-12-11, second round): the owner **approved both rule 7 sentences** (a background pack per concept; one paper's verified sentences for links), **rejected DeCS** ("this is not about sourcing the background is about actually understanding the knowledge domain, if you know the domain, you know the background needed"), and approved the `3ae4949` history rewrite. **Increment 4 built** the same day (KG1-UNIT-24…27, SEC-09, SEC-10; prompt `graph/links.v1.txt` awaits QFB review). Option D below is withdrawn; question 2 needs a domain-first strategy.
 
+Third round (2026-12-11): offered field maps (from a field's literature, from the AI, or from the student's papers). The owner: "Again you are going about relationships between papers and not the actual knowledge." Every proposal so far modelled sources and papers; the owner asks for the knowledge itself. **Open: no strategy is agreed; nothing is built for question 2.**
+
 ## Question 2: a strategy for background sections (proposed 2026-12-11)
 
 The problem the owner names: a background section must rest on an understanding of the knowledge under the concept, not on text the model makes up from a name. Three things follow:
