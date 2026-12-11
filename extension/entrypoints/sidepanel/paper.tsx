@@ -10,6 +10,7 @@ import type { PanelState } from '../../src/detect/panel-tracker';
 import { statusView, type StatusLine } from '../../src/scholarly/status-text';
 import { Criba, type Ask } from './criba';
 import { PaperMap } from './map';
+import { PaperLang } from './quote';
 import { Summary, type Summarise } from './summary';
 
 /** VW1 header. Page strings render as text, never as HTML (rule 3). */
@@ -293,9 +294,11 @@ function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, summari
       {!hasId ? <ManualDoi onEnterDoi={onEnterDoi} focusOnMount={focusForm} /> : null}
     </section>
     {doi && check ? <StatusChip doi={doi} check={check} /> : null}
-    {doi && summarise && !manual ? <Summary key={doi} doi={doi} pageTitle={page.title ?? lookedUpTitle} summarise={summarise} /> : null}
-    {doi && ask ? <Criba key={doi} doi={doi} ask={ask} /> : null}
-    {doi && ask ? <PaperMap key={doi} doi={doi} ask={ask} /> : null}
+    <PaperLang.Provider value={manual ? null : (page.lang ?? null)}>
+      {doi && summarise && !manual ? <Summary key={doi} doi={doi} pageTitle={page.title ?? lookedUpTitle} summarise={summarise} /> : null}
+      {doi && ask ? <Criba key={doi} doi={doi} ask={ask} /> : null}
+      {doi && ask ? <PaperMap key={doi} doi={doi} ask={ask} /> : null}
+    </PaperLang.Provider>
     {doi && forget ? <ForgetPaper key={doi} doi={doi} forget={forget} /> : null}
     </>
   );

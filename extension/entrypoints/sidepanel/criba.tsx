@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import { AI_SUMMARIES_KEY } from '../../src/backend/client';
 import type { ArticleCode } from '../../src/backend/client';
@@ -6,6 +6,7 @@ import type { CribaAnswer, CribaItem, CribaQuestion } from '../../src/contracts/
 import { t, type MessageKey } from '../../src/core/i18n';
 import type { Result } from '../../src/core/result';
 import { routeQuestion } from '../../src/summary/route-question';
+import { PaperLang, Quote } from './quote';
 
 /** Asks one criba question about a DOI through the backend (KG1); FREE sends `arg`, the typed question, to the
  * student's model (ADR-0013). Null while the backend is not paired. */
@@ -29,6 +30,7 @@ function Source({ item }: { item: CribaItem }) {
 }
 
 export function Answer({ answer }: { answer: CribaAnswer }) {
+  const lang = useContext(PaperLang) ?? undefined;
   const notDefined = answer.question === 'ABBREVIATION' && answer.notFound && answer.items.length > 0;
   return (
     <>
@@ -38,8 +40,8 @@ export function Answer({ answer }: { answer: CribaAnswer }) {
       <ul>
         {answer.items.map((item, i) => (
           <li key={i}>
-            <span>{item.text}</span>
-            {item.quote && item.quote.text !== item.text ? <blockquote>{item.quote.text}</blockquote> : null}
+            <span lang={item.quote?.text === item.text ? lang : undefined}>{item.text}</span>
+            {item.quote && item.quote.text !== item.text ? <Quote text={item.quote.text} /> : null}
             <small>
               {' — '}
               <Source item={item} />

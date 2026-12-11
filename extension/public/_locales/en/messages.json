@@ -117,7 +117,7 @@
   "cribaFromPaper": { "message":"From the paper, $SECTION$","placeholders":{"SECTION":{"content":"$1"}} },
   "summaryTitle": { "message":"Summary" },
   "summaryRun": { "message":"Summarise" },
-  "summaryRunning": { "message":"Summarising one section at a time. With AI it can take a minute or two." },
+  "summaryRunning": { "message":"Summarising one section at a time. With AI it can take several minutes (up to 10); keep this panel open." },
   "summaryUnavailable": { "message":"Could not summarise. Check the connection to BioVidGen and try again." },
   "summaryNotThisPage": { "message":"Only the paper open in this tab can be summarised." },
   "summarySlot_methodology": { "message":"Methods" },

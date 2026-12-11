@@ -150,7 +150,7 @@ function jsonLdDoi(nodes: Json[]): string | null {
   return null;
 }
 
-const INDEXED_META = new Set(['citation_doi', 'dc.identifier', 'prism.doi', 'citation_pmid', 'citation_pmcid', 'citation_title', 'dc.title', 'og:title', 'og:type', 'citation_keywords', 'keywords']);
+const INDEXED_META = new Set(['citation_doi', 'dc.identifier', 'prism.doi', 'citation_pmid', 'citation_pmcid', 'citation_title', 'dc.title', 'og:title', 'og:type', 'citation_keywords', 'keywords', 'citation_language', 'dc.language']);
 
 /** Only the names used here, so `citation_reference` lists (often hundreds of tags) are never kept. */
 function metaIndex(doc: Document): Map<string, string[]> {
@@ -219,6 +219,7 @@ export function emptyPage(url: string, rulesVersion: string = DEFAULT_RULES.vers
     pmid: null,
     pmcid: null,
     title: null,
+    lang: null,
     metaKeywords: [],
     resultIds: [],
     truncated: url.length > URL_MAX,
@@ -250,7 +251,10 @@ export function detectPaper(doc: Document, url: URL, rules: SiteRules = DEFAULT_
   if (allKeywords.length > KEYWORDS_MAX || allKeywords.some((w) => w.length > KEYWORD_MAX)) truncated = true;
   const metaKeywords = allKeywords.slice(0, KEYWORDS_MAX).map((w) => w.slice(0, KEYWORD_MAX));
 
-  const base = { ...page, pmid, pmcid, title, metaKeywords, notes };
+  const rawLang = (first('citation_language', 'dc.language') ?? doc.documentElement.getAttribute('lang') ?? '').trim().split(/[-_]/)[0]?.toLowerCase() ?? '';
+  const lang = /^[a-z]{2,3}$/.test(rawLang) ? rawLang : null;
+
+  const base = { ...page, pmid, pmcid, title, lang, metaKeywords, notes };
 
   const citationDois = (meta.get('citation_doi') ?? []).map(normalizeDoi).filter((d) => d !== null);
   if (new Set(citationDois).size > 1) notes.push('META_CONFLICT');

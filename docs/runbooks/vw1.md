@@ -19,3 +19,22 @@ One accent (teal `#0d6b66`), warm paper background, white cards, serif for the t
 - Free-form answers (ADR-0013, after OP5 with a real provider). The question box says so.
 - The plan's state machine with progress per section (P3, with real providers); "Mostrar de todos modos" for unverified text; provider badge; Revisar estado button.
 - Keyboard pass done by hand only (SYS-A11Y-02). axe (SYS-A11Y-01) runs in e2e: `tests/e2e/a11y.spec.ts`; the map SVG is `role=group` so its links stay reachable, and node links take their name from their visible text.
+
+## NVDA check (SYS-A11Y-03, by hand, before a release)
+What the catalog asks: NVDA in Spanish reads the chips, the statuses, the progress messages (`aria-live`) and the quotes in the paper's language. Automated parts already pass: axe (A11Y-01), keyboard (A11Y-02), every quote carries `lang` (OP1-UNIT-34, a11y e2e). What only a person can judge is what NVDA actually says.
+
+Setup: Windows, NVDA (free, nvaccess.org) with the Spanish voice and, in Voice settings, **Automatic language switching** on. Chrome with the extension unpacked, backend running and paired. Paper: the PLOS ONE exit paper (`10.1371/journal.pone.0311771`, English). Open the side panel, then move into it with F6.
+
+| Step | Do | NVDA should say (es) | Pass if |
+|---|---|---|---|
+| 1 | Open the panel | "Conectado a BioVidGen en esta computadora." | announced without moving focus |
+| 2 | Tab to the status band | the status sentence, e.g. "No se encontró retractación en OpenAlex y Crossref al {fecha}" | the whole sentence, with sources and date, not just an icon |
+| 3 | Tab to **Resumir**, Enter | "Resumiendo una sección a la vez…" | announced once while it runs (live region), not repeated |
+| 4 | Wait for the summary | each slot's heading and badge, e.g. "Conclusiones, Citas verificadas en el texto" | badge text read, not colour |
+| 5 | Arrow down into a quote | the quote with the **English** voice | voice switches for the quote and back to Spanish after it |
+| 6 | **Copiar hoja de lectura** | "Hoja de lectura copiada al portapapeles." | announced |
+| 7 | Criba: type a question, **Preguntar** | the answer heading, then items; quotes in English | answer announced (polite), quotes switch voice |
+| 8 | Mapa: **Dibujar el mapa**, open a group | group name and count, e.g. "Lo que aporta (según los autores) (4)" | links read by their visible text |
+| 9 | **Olvidar este artículo** | "Listo: se borró lo guardado de este artículo." | announced |
+
+Record the result in `docs/agent/memory.md` (date, NVDA and Chrome versions, steps that failed and what NVDA said instead). A failure becomes a test where it can be one, and a fix.

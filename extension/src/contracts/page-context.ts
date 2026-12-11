@@ -36,6 +36,7 @@ export const DetectedPageSchema = z.strictObject({
   pmid: Pmid.nullable(),
   pmcid: Pmcid.nullable(),
   title: z.string().max(TITLE_MAX).nullable(),
+  lang: z.string().regex(/^[a-z]{2,3}$/).nullable(), // the paper's language (primary subtag), for quotes (SYS-A11Y-03)
   metaKeywords: z.array(z.string().max(KEYWORD_MAX)).max(KEYWORDS_MAX),
   resultIds: z
     .array(z.discriminatedUnion('type', [z.strictObject({ type: z.literal('doi'), id: Doi }), z.strictObject({ type: z.literal('pmid'), id: Pmid })]))

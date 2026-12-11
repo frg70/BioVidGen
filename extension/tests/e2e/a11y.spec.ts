@@ -83,6 +83,8 @@ async function openPaired(context: BrowserContext, serviceWorker: Worker, panel:
 async function useEverything(panel: Page): Promise<void> {
   await panel.getByRole('button', { name: 'Resumir' }).click();
   await expect(panel.getByRole('article', { name: 'Metodología' }).locator('blockquote')).toHaveText(QUOTE);
+  // SYS-A11Y-03: quotes stay in the paper's language, so a screen reader switches voice for them.
+  await expect(panel.getByRole('article', { name: 'Metodología' }).locator('blockquote')).toHaveAttribute('lang', 'en');
   const criba = panel.getByRole('region', { name: 'Criba: preguntas sobre el artículo' });
   await criba.getByLabel('Tu pregunta').fill('¿Cuántos pacientes participaron?');
   await criba.getByRole('button', { name: 'Preguntar' }).click();
@@ -92,6 +94,9 @@ async function useEverything(panel: Page): Promise<void> {
   await expect(map.getByRole('group', { name: /^Mapa: / })).toBeVisible();
   await map.locator('#map-section-methodology > summary').click(); // ADR-0015 section groups are checked open
   await map.locator('#map-section-prerequisites > summary').click();
+  const quotes = await panel.locator('blockquote').all();
+  expect(quotes.length).toBeGreaterThan(1); // the summary's, and the map's or criba's
+  for (const q of quotes) await expect(q).toHaveAttribute('lang', 'en');
   await panel.getByRole('button', { name: 'Olvidar este artículo' }).click();
   await expect(panel.getByRole('region', { name: 'Olvidar este artículo' }).getByRole('status')).toHaveText('Listo: se borró lo guardado de este artículo.');
   await panel.locator('details.diagnostics > summary').click();

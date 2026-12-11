@@ -356,6 +356,7 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | OP1-UNIT-31 | UNIT | manual DOI never carries over | navigation and tab changes clear it, including between two pages off the list | PR |
 | OP1-UNIT-32 | UNIT | manual DOI on a listed page without one | page title stays; a later result with no DOI cannot erase it; the page's own DOI wins | PR |
 | OP1-UNIT-33 | UNIT | change the manual DOI | back to what the page gave | PR |
+| OP1-UNIT-34 | UNIT | paper language | `citation_language`, then `dc.language`, then `<html lang>`; primary subtag; invalid is null. The panel marks every quote with it (`<blockquote lang>`), and no language for a typed DOI (SYS-A11Y-03; e2e in a11y.spec) | PR |
 | OP1-E2E-04 | E2E | journal off the list | type DOI → shown as unchecked; wrong input explained; gone on the next page; nothing sent | PR |
 | OP1-A11Y-02 | A11Y | manual DOI form | labelled, keyboard operable, error announced and linked, focus moves to the header and back to the field | PR |
 

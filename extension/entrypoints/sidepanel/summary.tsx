@@ -6,6 +6,7 @@ import type { StatusResult } from '../../src/contracts/status-check';
 import { t, type MessageKey } from '../../src/core/i18n';
 import type { Result } from '../../src/core/result';
 import { exportSheet } from '../../src/workspace/export';
+import { Quote } from './quote';
 
 /** What the summary area may do. Null while unpaired. */
 export interface Summarise {
@@ -64,9 +65,7 @@ export function Summary({ doi, pageTitle, summarise }: { doi: string; pageTitle:
                 </p>
                 <p>{s.summaryEs}</p>
                 {s.evidence.map((e, i) => (
-                  <blockquote key={i}>
-                    {e.quote}
-                  </blockquote>
+                  <Quote key={i} text={e.quote} />
                 ))}
               </article>
             );

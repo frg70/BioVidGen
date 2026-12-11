@@ -117,7 +117,7 @@
   "cribaFromPaper": { "message":"Del artículo, $SECTION$","placeholders":{"SECTION":{"content":"$1"}} },
   "summaryTitle": { "message":"Resumen" },
   "summaryRun": { "message":"Resumir" },
-  "summaryRunning": { "message":"Resumiendo una sección a la vez. Con IA puede tardar uno o dos minutos." },
+  "summaryRunning": { "message":"Resumiendo una sección a la vez. Con IA puede tardar varios minutos (hasta 10); deja este panel abierto." },
   "summaryUnavailable": { "message":"No se pudo resumir. Revisa la conexión con BioVidGen e inténtalo de nuevo." },
   "summaryNotThisPage": { "message":"Solo se resume el artículo abierto en esta pestaña." },
   "summarySlot_methodology": { "message":"Metodología" },

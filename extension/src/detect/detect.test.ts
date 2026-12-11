@@ -24,6 +24,18 @@ const fixture = (name: string) => {
   return detectPaper(doc(readFileSync(join(ROOT, `${name}.html`), 'utf8'), label.url), new URL(label.url), DEFAULT_RULES);
 };
 
+describe('OP1 paper language', () => {
+  it('OP1-UNIT-34 records the paper language for quotes (SYS-A11Y-03): citation_language, then dc.language, then <html lang>; primary subtag only; nonsense is null', () => {
+    const page = (head: string, htmlLang = '') => detect(`<html${htmlLang}><head>${meta('citation_doi', '10.1234/x')}${head}</head><body></body></html>`).lang;
+    expect(page('', ' lang="en-US"')).toBe('en');
+    expect(page(meta('citation_language', 'es'), ' lang="en"')).toBe('es');
+    expect(page(meta('dc.language', 'PT-br'))).toBe('pt');
+    expect(page('')).toBeNull();
+    expect(page('', ' lang="not a language"')).toBeNull();
+    expect(DetectedPageSchema.parse(detect('<html lang="en"></html>')).lang).toBe('en');
+  });
+});
+
 describe('OP1 normalizeDoi', () => {
   it('OP1-UNIT-01 normalisation: prefixes, encoding, case, trailing punctuation, whitespace', () => {
     for (const raw of [

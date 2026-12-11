@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { CribaAnswer, CribaItem, CribaQuestion } from '../../src/contracts/criba';
 import { t, type MessageKey } from '../../src/core/i18n';
 import type { Ask } from './criba';
+import { Quote } from './quote';
 
 type Loaded = Partial<Record<CribaQuestion, CribaAnswer>>;
 const ASKED: CribaQuestion[] = ['FIELD', 'BUILDS_ON', 'CITED_BY', 'RELATED', 'CONNECTIONS', 'CONTRIBUTION', 'ASSUMED', 'SECTIONS', 'IDEAS_USED', 'IDEAS_ADDED'];
@@ -46,7 +47,7 @@ function Group({ id, title, answer, quotes }: { id: string; title: string; answe
         {items.map((item, i) =>
           quotes ? (
             <li key={i}>
-              {item.quote ? <blockquote>{item.quote.text}</blockquote> : item.text}
+              {item.quote ? <Quote text={item.quote.text} /> : item.text}
               {item.provenance === 'background' ? <small class="note">{t('cribaBackground')}</small> : null}
             </li>
           ) : (
@@ -68,7 +69,7 @@ function Ideas({ id, title, answer }: { id: string; title: string; answer: Criba
         {items.map((item, i) => (
           <li key={i}>
             <p>{item.text}</p>
-            {item.quote ? <blockquote>{item.quote.text}</blockquote> : null}
+            {item.quote ? <Quote text={item.quote.text} /> : null}
             {item.source?.doi ? (
               <small>
                 {t('mapIdeaFirst')}{' '}
