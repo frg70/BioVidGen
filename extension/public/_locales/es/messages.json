@@ -125,5 +125,20 @@
   "summaryStatus_verified": { "message":"Citas verificadas en el texto" },
   "summaryStatus_no_verificado": { "message":"No verificado" },
   "summaryStatus_abstract_only": { "message":"Solo del resumen del artículo" },
-  "summaryStatus_failed": { "message":"No disponible" }
+  "summaryStatus_failed": { "message":"No disponible" },
+  "exportUntitled": { "message":"Artículo sin título" },
+  "exportStatusHeading": { "message":"Estado de publicación" },
+  "exportTopic": { "message":"Tema principal" },
+  "exportOmitted": { "message":"Sección no verificada — omitida" },
+  "exportUnverified": { "message":"NO VERIFICADO" },
+  "exportAbstractOnly": { "message":"Basado solo en el resumen del artículo." },
+  "exportPartial": { "message":"Cobertura parcial de la sección." },
+  "exportPrerequisites": { "message":"Conocimiento previo (no proviene del artículo)" },
+  "exportFooter": { "message":"Generado con BioVidGen. Cada cita se verificó palabra por palabra en el texto del artículo." },
+  "exportCopy": { "message":"Copiar hoja de lectura" },
+  "exportCopied": { "message":"Hoja de lectura copiada al portapapeles." },
+  "exportDownloaded": { "message":"No se pudo usar el portapapeles: se descargó la hoja de lectura como archivo." },
+  "exportNoStatus": { "message":"Primero hay que revisar el estado de publicación. Inténtalo de nuevo en unos segundos." },
+  "exportIncludeUnverified": { "message":"Incluir secciones no verificadas" },
+  "cribaSection_declarations": { "message":"declaraciones" }
 }

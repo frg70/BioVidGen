@@ -1,27 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import CHECKS from '../../fixtures/backend/status-checks.json';
-import en from '../../public/_locales/en/messages.json';
-import es from '../../public/_locales/es/messages.json';
 import { NATURES, StatusResultSchema, type StatusResult } from '../contracts/status-check';
 import { z } from 'zod';
-import { createT } from '../core/i18n';
+import en from '../../public/_locales/en/messages.json';
+import es from '../../public/_locales/es/messages.json';
+import { LANGS } from '../core/i18n-testing';
 import { statusView, type Translate } from './status-text';
 
-type Messages = Record<string, { message: string; placeholders?: Record<string, { content: string }> }>;
-
-/** chrome.i18n.getMessage, enough for tests: $NAME$ → its placeholder → $n → the nth substitution. */
-function translator(messages: Messages): Translate {
-  return createT((key, subs) => {
-    const entry = messages[key];
-    if (!entry) return '';
-    const list = subs === undefined ? [] : Array.isArray(subs) ? subs : [subs];
-    return entry.message.replace(/\$([A-Za-z_]+)\$/g, (_, name: string) =>
-      (entry.placeholders?.[name]?.content ?? '').replace(/\$(\d)/g, (__, i: string) => list[Number(i) - 1] ?? ''),
-    );
-  });
-}
-const LANGS = { es: translator(es as Messages), en: translator(en as Messages) };
 const FORBIDDEN = /no\s+(est[aá]\s+|fue\s+|ha\s+sido\s+)?retractad|not\s+(been\s+)?retracted|sin\s+retractaci/i;
 const texts = (r: StatusResult, t: Translate) => {
   const v = statusView(r, t);

@@ -229,7 +229,7 @@ function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, summari
       </dl>
       {doi && check ? <StatusChip doi={doi} check={check} /> : null}
       {doi && lookup ? <ArticleMeta doi={doi} lookup={lookup} showTitle={!page.title} /> : null}
-      {doi && summarise && !manual ? <Summary key={doi} doi={doi} summarise={summarise} /> : null}
+      {doi && summarise && !manual ? <Summary key={doi} doi={doi} pageTitle={page.title ?? null} summarise={summarise} /> : null}
       {doi && ask ? <Criba key={doi} doi={doi} ask={ask} /> : null}
       {manual ? (
         <p>

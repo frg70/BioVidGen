@@ -92,8 +92,10 @@ Update this file at the end of every working session, in the same PR as the work
   - panel: a **Resumir** button shows each slot's status and verbatim quotes, only for the detected page, never for a typed DOI;
   - 5 backend tests (OP5-UNIT-01, -09), skeleton e2e green;
   - owner saw the live panel on 2026-12-10 and said the UI is poor: no design, the graph has no visual view, no question box. The owner chose to keep the plan order (VW1 after OP13, VW5, VW3). The spec has no Mapa (graph) view: add it to VW1's design.
-- [ ] **Next:** OP13 Export.
-- [ ] VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel skeleton.
+- [x] **OP13 Export, P0 default** on `feat/op4-acquire-text` (2026-12-10; D42: a string builder in the panel, no Mustache):
+  - **Copiar hoja de lectura** after Resumir: Markdown to the clipboard, a download if the clipboard is refused. Status line from `statusView` (same as the chip). Unverified slots left out unless the student asks. Page and model text escaped;
+  - 12 unit tests including a 200-run property (quotes survive escaping) and a snapshot; e2e clipboard and download; catalog OP13 15/28 (open: club template/VW4, pilot rows, nightly fuzz, INT-01 `[decide]`).
+- [ ] **Next:** VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel (owner: the panel needs a real design, a graph view and a question box).
 - [ ] **P0 exit:**
   - one paper flows from detection to export on 3 publishers;
   - OP5V has 0 false accepts on the adversarial set;

@@ -125,5 +125,20 @@
   "summaryStatus_verified": { "message":"Quotes verified in the text" },
   "summaryStatus_no_verificado": { "message":"Not verified" },
   "summaryStatus_abstract_only": { "message":"From the abstract only" },
-  "summaryStatus_failed": { "message":"Not available" }
+  "summaryStatus_failed": { "message":"Not available" },
+  "exportUntitled": { "message":"Untitled article" },
+  "exportStatusHeading": { "message":"Publication status" },
+  "exportTopic": { "message":"Main topic" },
+  "exportOmitted": { "message":"Section not verified — left out" },
+  "exportUnverified": { "message":"NOT VERIFIED" },
+  "exportAbstractOnly": { "message":"Based on the abstract only." },
+  "exportPartial": { "message":"Partial coverage of the section." },
+  "exportPrerequisites": { "message":"Background knowledge (not from the paper)" },
+  "exportFooter": { "message":"Made with BioVidGen. Every quote was checked word for word against the paper's text." },
+  "exportCopy": { "message":"Copy appraisal sheet" },
+  "exportCopied": { "message":"Appraisal sheet copied to the clipboard." },
+  "exportDownloaded": { "message":"The clipboard was not available: the appraisal sheet was downloaded as a file." },
+  "exportNoStatus": { "message":"The publication status has to be checked first. Try again in a few seconds." },
+  "exportIncludeUnverified": { "message":"Include unverified sections" },
+  "cribaSection_declarations": { "message":"declarations" }
 }

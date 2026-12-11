@@ -1,0 +1,45 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`OP13 export appraisal sheet (P0 default template) > OP13-UNIT-08 same inputs → byte-identical output 1`] = `
+"# More than 75 percent decline over 27 years in total flying insect biomass in protected areas
+
+Caspar A. Hallmann, Martin Sorg, Eelke Jongejans, H. Siepel, Nick Hofland, Heinz Schwan, Werner Stenmans, Andreas Müller, Hubert Sumser, Thomas Hörren, Dave Goulson, Hans de Kroon · PLoS ONE · 2017
+
+DOI: https://doi.org/10.1371/journal.pone.0185809
+
+## Estado de publicación
+
+No se encontró retractación en OpenAlex y Crossref al 2026-12-05.
+
+Tema principal: Adherencia terapéutica
+
+## Metodología
+
+Ensayo aleatorizado con recordatorios.
+
+> Adherence rose to 78% in the reminder group.
+> — resultados
+
+## Resultados
+
+Ensayo aleatorizado con recordatorios.
+
+> Adherence rose to 78% in the reminder group.
+> — resultados
+
+## Conclusiones
+
+Ensayo aleatorizado con recordatorios.
+
+> Adherence rose to 78% in the reminder group.
+> — resultados
+
+## Conocimiento previo (no proviene del artículo)
+
+- Ensayo clínico aleatorizado
+
+---
+
+_Generado con BioVidGen. Cada cita se verificó palabra por palabra en el texto del artículo._
+"
+`;

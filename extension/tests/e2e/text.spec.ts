@@ -15,6 +15,14 @@ const CRIBA = JSON.parse(readFileSync(fileURLToPath(new URL('../../fixtures/back
   Record<string, unknown>
 >;
 
+const RESOLVED = JSON.parse(readFileSync(fileURLToPath(new URL('../../fixtures/backend/resolved-plos.json', import.meta.url)), 'utf8')) as {
+  article: Record<string, unknown>;
+};
+const CHECKS = JSON.parse(readFileSync(fileURLToPath(new URL('../../fixtures/backend/status-checks.json', import.meta.url)), 'utf8')) as Record<
+  string,
+  { check: Record<string, unknown> }
+>;
+
 const page = (body: string, doi = DOI) =>
   `<!doctype html><html lang="en"><head><meta name="citation_doi" content="${doi}"><meta name="citation_title" content="Adherence trial"></head><body>${body}</body></html>`;
 
@@ -146,7 +154,7 @@ test('OP4-PERF-01 a 60k-node page: the DOM path takes p95 ≤ 1.5 s; question to
   expect(Math.max(...total)).toBeLessThan(3_000);
 });
 
-test('OP5-UNIT-01 skeleton: Resumir sends the visible text to the backend only and shows each slot with its verbatim quote', async ({
+test('OP5-UNIT-01 OP13-E2E-01 skeleton: Resumir sends the visible text to the backend only, shows each slot with its quote, and exports the sheet', async ({
   context,
   extensionId,
   serviceWorker,
@@ -179,6 +187,8 @@ test('OP5-UNIT-01 skeleton: Resumir sends the visible text to the backend only a
     createdAt: '2026-12-10T12:00:00Z',
     schemaVersion: 1,
   };
+  backend.articles.set(DOI, { ...RESOLVED, article: { ...RESOLVED.article, doi: DOI, title: 'Adherence trial' } });
+  backend.statuses.set(DOI, { ...CHECKS.none_found, check: { ...CHECKS.none_found?.check, doi: DOI } });
   const panel = await setUp(context, serviceWorker, extensionId);
   await openPaper(context, URL_);
 
@@ -190,6 +200,37 @@ test('OP5-UNIT-01 skeleton: Resumir sends the visible text to the backend only a
   await expect(area.getByRole('article', { name: 'Resultados' })).toContainText('<img src=x onerror=alert(1)>'); // text, not markup (SYS-SEC-20)
   expect(await area.locator('img').count()).toBe(0);
   await expect(area.getByRole('article', { name: 'Conclusiones' })).toContainText('No disponible');
+
+
+  // OP13-E2E-01: the click writes the sheet to the clipboard; unverified slots stay out by default.
+  // Chromium grants no clipboard permission to an extension origin in tests, so the write is captured instead.
+  type Captured = { copied: string | null };
+  await panel.evaluate(() => {
+    const w = window as unknown as Captured;
+    w.copied = null;
+    navigator.clipboard.writeText = async (text: string) => {
+      w.copied = text;
+    };
+  });
+  const exportButton = area.getByRole('button', { name: 'Copiar hoja de lectura' });
+  await expect(exportButton).toBeEnabled(); // article and status fetched before the click
+  await exportButton.click();
+  await expect(area.getByText('Hoja de lectura copiada al portapapeles.')).toBeVisible();
+  const copied = (await panel.evaluate(() => (window as unknown as Captured).copied)) ?? '';
+  expect(copied.startsWith('# Adherence trial\n')).toBe(true);
+  expect(copied).toContain('## Estado de publicación');
+  expect(copied).toContain(`> ${quote}`);
+  expect(copied).toContain('\\<img src=x onerror=alert(1)\\>');
+  expect(copied).toContain('_Sección no verificada — omitida_');
+
+  // OP13-UNIT-10: a refused clipboard falls back to a download.
+  await panel.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
+  });
+  const download = panel.waitForEvent('download');
+  await exportButton.click();
+  expect((await download).suggestedFilename()).toBe('biovidgen-10.1371_journal.pone.0230548.md');
+  await expect(area.getByText('No se pudo usar el portapapeles: se descargó la hoja de lectura como archivo.')).toBeVisible();
 
   expect(backend.summaries).toHaveLength(1);
   const sent = backend.summaries[0] as Sent;

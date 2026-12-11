@@ -97,15 +97,27 @@ async function boot() {
     return log.op(runId, 'KG1.criba', () => backend.criba(doi, question, runId, arg));
   };
   // OP5 (P0 stub) → OP5V: only the detected page's own paper; a typed DOI may not be this page's (rule 1, D40).
-  summarise = async (doi) => {
-    const page = panel.page;
-    const tabId = panel.tabId;
-    if (tabId === null || page?.kind !== 'article' || page.doi !== doi || page.doiSource === 'manual') return err('NOT_THIS_PAGE');
-    const runId = newRunId();
-    return log.op(runId, 'OP5.summary', async () => {
-      const read = await readPage(tabId, page.url);
-      return read.ok ? backend.summary(doi, read.value, runId) : read;
-    });
+  summarise = {
+    run: async (doi) => {
+      const page = panel.page;
+      const tabId = panel.tabId;
+      if (tabId === null || page?.kind !== 'article' || page.doi !== doi || page.doiSource === 'manual') return err('NOT_THIS_PAGE');
+      const runId = newRunId();
+      return log.op(runId, 'OP5.summary', async () => {
+        const read = await readPage(tabId, page.url);
+        return read.ok ? backend.summary(doi, read.value, runId) : read;
+      });
+    },
+    sources: async (doi) => {
+      const [lookup, check] = [lookupArticle, checkStatus];
+      if (!lookup || !check) return { article: null, status: null };
+      const [article, status] = await Promise.all([lookup(doi), check(doi)]);
+      return { article: article.ok ? article.value.article : null, status: status.ok ? status.value : null };
+    },
+    exported: (outcome) => {
+      const runId = newRunId();
+      void log.op(runId, `OP13.export.default.${outcome}`, async () => (outcome === 'NO_STATUS' ? err('NO_STATUS') : ok(undefined)));
+    },
   };
   backendActions = {
     onRetry: () => {

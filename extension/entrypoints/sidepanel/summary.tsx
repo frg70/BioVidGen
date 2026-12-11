@@ -1,19 +1,29 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import type { Article } from '../../src/contracts/article';
 import type { Summary as SummaryData } from '../../src/contracts/pipeline';
+import type { StatusResult } from '../../src/contracts/status-check';
 import { t, type MessageKey } from '../../src/core/i18n';
 import type { Result } from '../../src/core/result';
+import { exportSheet } from '../../src/workspace/export';
 
-/** Sends the detected page's visible text for a summary (OP5 → OP5V). Null while unpaired. */
-export type Summarise = (doi: string) => Promise<Result<SummaryData, string>>; // codes: backend, messaging, NOT_THIS_PAGE
+/** What the summary area may do. Null while unpaired. */
+export interface Summarise {
+  /** Sends the detected page's visible text for a summary (OP5 → OP5V). Codes: backend, messaging, NOT_THIS_PAGE. */
+  run(doi: string): Promise<Result<SummaryData, string>>;
+  /** OP3 article (null when OpenAlex has none) and the latest OP12 check (null when it failed), for the export. */
+  sources(doi: string): Promise<{ article: Article | null; status: StatusResult | null }>;
+  /** OP13-OBS-01: one log entry per export, with the template and the outcome. */
+  exported(outcome: 'clipboard' | 'download' | 'NO_STATUS'): void;
+}
 
 const SLOTS = ['methodology', 'results', 'conclusions'] as const;
 
 /** VW1 summary area (P0 skeleton): each slot with its status and the verbatim quotes OP5V found in the paper. */
-export function Summary({ doi, summarise }: { doi: string; summarise: Summarise }) {
-  const [result, setResult] = useState<Awaited<ReturnType<Summarise>> | 'running' | null>(null);
+export function Summary({ doi, pageTitle, summarise }: { doi: string; pageTitle: string | null; summarise: Summarise }) {
+  const [result, setResult] = useState<Awaited<ReturnType<Summarise['run']>> | 'running' | null>(null);
   const run = () => {
     setResult('running');
-    void summarise(doi).then(setResult);
+    void summarise.run(doi).then(setResult);
   };
   return (
     <section aria-labelledby="summary-title">
@@ -45,6 +55,60 @@ export function Summary({ doi, summarise }: { doi: string; summarise: Summarise 
             );
           })
         : null}
+      {result !== null && result !== 'running' && result.ok ? <Export doi={doi} pageTitle={pageTitle} summary={result.value} actions={summarise} /> : null}
     </section>
+  );
+}
+
+/** OP13: the appraisal sheet as Markdown, to the clipboard on the click itself (OP13-SEC-04), else as a download. */
+function Export({ doi, pageTitle, summary, actions }: { doi: string; pageTitle: string | null; summary: SummaryData; actions: Summarise }) {
+  const [sources, setSources] = useState<Awaited<ReturnType<Summarise['sources']>> | null>(null);
+  const [unverified, setUnverified] = useState(false);
+  const [said, setSaid] = useState<MessageKey | null>(null);
+  useEffect(() => {
+    let current = true;
+    void actions.sources(doi).then((s) => current && setSources(s)); // ready before the click, so the write keeps the gesture
+    return () => {
+      current = false;
+    };
+  }, [doi, actions]);
+
+  const copy = () => {
+    const sheet = exportSheet({ doi, pageTitle, article: sources?.article ?? null, status: sources?.status ?? null, summary }, t, { includeUnverified: unverified });
+    if (!sheet.ok) {
+      actions.exported('NO_STATUS');
+      setSaid('exportNoStatus');
+      void actions.sources(doi).then(setSources); // OP12 runs again; the next click exports
+      return;
+    }
+    navigator.clipboard.writeText(sheet.value).then(
+      () => {
+        actions.exported('clipboard');
+        setSaid('exportCopied');
+      },
+      () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([sheet.value], { type: 'text/markdown;charset=utf-8' }));
+        a.download = `biovidgen-${doi.replace(/[^\w.-]+/g, '_')}.md`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        actions.exported('download');
+        setSaid('exportDownloaded');
+      },
+    );
+  };
+  return (
+    <div>
+      <label>
+        <input type="checkbox" checked={unverified} onChange={(e) => setUnverified(e.currentTarget.checked)} />
+        {t('exportIncludeUnverified')}
+      </label>
+      <button type="button" onClick={copy} disabled={sources === null}>
+        {t('exportCopy')}
+      </button>
+      <p role="status" aria-live="polite">
+        {said ? t(said) : null}
+      </p>
+    </div>
   );
 }
