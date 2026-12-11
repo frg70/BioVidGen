@@ -131,6 +131,8 @@ Bad:
 3. **B for the structure: it requires AI.** Built the same day: the section structure (sections, contained sentences, concepts, authors, keywords, status) exists only while the paper's latest summary came from a model; a stub summary or none leaves the KG1 star only, and the Mapa says the AI builds the structure (KG1-UNIT-18, -22, VW1 e2e). The rule-based KG1 graph and the 16 fixed questions still work with AI off (ADR-0008 default unchanged).
 4. **Internal only:** AI-proposed links between claims are used for question answering and never shown to students.
 
+Then (2026-12-11, second round): the owner **approved both rule 7 sentences** (a background pack per concept; one paper's verified sentences for links), **rejected DeCS** ("this is not about sourcing the background is about actually understanding the knowledge domain, if you know the domain, you know the background needed"), and approved the `3ae4949` history rewrite. **Increment 4 built** the same day (KG1-UNIT-24…27, SEC-09, SEC-10; prompt `graph/links.v1.txt` awaits QFB review). Option D below is withdrawn; question 2 needs a domain-first strategy.
+
 ## Question 2: a strategy for background sections (proposed 2026-12-11)
 
 The problem the owner names: a background section must rest on an understanding of the knowledge under the concept, not on text the model makes up from a name. Three things follow:

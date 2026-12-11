@@ -44,7 +44,8 @@ SECTION_OF = {
     "assumed": "prerequisites",
 }
 FACT_KIND = {"HAS_DESIGN": "design", "USES_METHOD": "method", "ASSUMES": "assumed"}
-LINK_RELS = ("HAS_SECTION", "CONTAINS", "NEEDS", "BY", "TAGGED", "HAS_STATUS")
+AI_RELS = ("PRODUCES", "SUPPORTS", "FILLS", "CONTRIBUTES_TO")  # ADR-0015 increment 4: internal, `links.py` proposes
+LINK_RELS = ("HAS_SECTION", "CONTAINS", "NEEDS", "BY", "TAGGED", "HAS_STATUS", *AI_RELS)  # a new summary clears links
 MAX_TEXTS = 32
 RETAIN_DAYS = 90
 # (db path, doi) -> {section: text}. ponytail: one process-wide LRU; lost on restart, then MENTIONS searches sentences.
@@ -168,6 +169,24 @@ class GraphBuilder:
             append(self._db, LogEntry(at=_iso(self._now()), run_id=run_id, op="KG1.link", sizes=sizes,
                    duration_ms=0, outcome="ok", error_code=None))  # fmt: skip
         return sizes
+
+    def store_links(
+        self, doi: str, links: list[tuple[str, str, str]], run_id: str, sizes: dict[str, int] | None = None
+    ) -> int:
+        """Replaces the paper's AI-proposed links (internal, ADR-0015 question 4); a link whose sentence or topic is
+        not in the graph is dropped. Logs one KG1.links row, sizes only. Returns how many were stored."""
+        marks = ",".join("?" * len(AI_RELS))
+        with connect(self._db) as c:
+            c.execute(f"DELETE FROM kg_edges WHERE paper = ? AND rel IN ({marks})", (doi, *AI_RELS))  # noqa: S608
+            _insert(c, doi, [], [(a, rel, b, {"provenance": "ai_proposed"}) for a, rel, b in links])
+            _prune(c, doi)
+            stored = c.execute(
+                f"SELECT count(*) FROM kg_edges WHERE paper = ? AND rel IN ({marks})",  # noqa: S608
+                (doi, *AI_RELS),
+            ).fetchone()[0]
+        append(self._db, LogEntry(at=_iso(self._now()), run_id=run_id, op="KG1.links", sizes={**(sizes or {}),
+               "stored": stored}, duration_ms=0, outcome="ok", error_code=None))  # fmt: skip
+        return stored
 
     def _landscape(self, doi: str) -> tuple[tuple[ls.Record, dict[str, ls.Work], list[ls.Work]] | None, int]:
         """1 free record call, then list calls: works in chunks of 100 and the 10 most cited citing works."""
@@ -317,10 +336,24 @@ def _sections(doi: str, facts: list[tuple[str, str, dict]], db: Path) -> tuple[l
 
 
 def _write(db: Path, doi: str, nodes: list[Node], edges: list[Edge]) -> None:
+    keep = AI_RELS if any(r == "HAS_SECTION" for _, r, _, _ in edges) else ()  # links live while the structure does
     with connect(db) as c:
-        c.execute("DELETE FROM kg_edges WHERE paper = ?", (doi,))
+        marks = ",".join("?" * len(keep))
+        c.execute(f"DELETE FROM kg_edges WHERE paper = ? AND rel NOT IN ({marks})", (doi, *keep))  # noqa: S608
         c.executemany("DELETE FROM kg_nodes WHERE id = ?", [(i,) for i in _own(doi)[1:]])
         _insert(c, doi, nodes, edges)
+        _prune(c, doi)
+
+
+def _prune(c: sqlite3.Connection, doi: str) -> None:
+    """Drops AI links whose sentence (CONTAINS) or topic (IN_TOPIC) is no longer in the paper's graph."""
+    marks = ",".join("?" * len(AI_RELS))
+    c.execute(
+        f"""DELETE FROM kg_edges WHERE paper = ? AND rel IN ({marks}) AND (
+              src NOT IN (SELECT dst FROM kg_edges WHERE paper = ? AND rel = 'CONTAINS')
+              OR dst NOT IN (SELECT dst FROM kg_edges WHERE paper = ? AND rel IN ('CONTAINS', 'IN_TOPIC')))""",  # noqa: S608
+        (doi, *AI_RELS, doi, doi),
+    )
 
 
 def _insert(c: sqlite3.Connection, doi: str, nodes: list[Node], edges: list[Edge]) -> None:

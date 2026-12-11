@@ -17,7 +17,7 @@ from . import __version__
 from .config import Settings
 from .db import migrate
 from .graph import build as graph_store
-from .graph import qa
+from .graph import links, qa
 from .graph.build import GraphBuilder, abstract_text
 from .graph.contracts import CribaAnswer
 from .graph.criba import answer as criba_answer
@@ -209,6 +209,14 @@ def create_app(
             return JSONResponse({"error": result}, status_code=422 if result == "ALL_SECTIONS_FAILED" else 500)
         with contextlib.suppress(sqlite3.Error):  # ADR-0015: the paper's sections take the new summary
             await run_in_threadpool(graph.link, text.doi_norm, run_id)
+            p = links.pack(settings.db_path, text.doi_norm) if key else None
+            if isinstance(p, links.LinkPack):  # increment 4: internal links, AI on only
+                got, lsizes = await run_in_threadpool(links.propose, p, key, provider=chosen, post=post)
+                if isinstance(got, list):
+                    await run_in_threadpool(graph.store_links, text.doi_norm, got, run_id, lsizes)
+                else:
+                    append(settings.db_path, LogEntry(at=_now(), run_id=run_id, op="KG1.links", outcome="error",
+                           error_code=got, duration_ms=0, sizes=lsizes))  # fmt: skip
         return JSONResponse(result.model_dump(mode="json"))
 
     @app.get("/api/v1/provider")

@@ -101,7 +101,7 @@ Each rule is guarded by stop-ship tests in the catalog.
 
 1. **Privacy.** Network calls go only to the allowlist: OpenAlex, Crossref, Europe PMC, Unpaywall (if enabled), the user's chosen LLM host, `localhost:11434`, and the local backend at `127.0.0.1:8765`.
    - Scholarly APIs receive identifiers only (DOI, PMID, PMCID).
-   - The LLM receives one section of text per call, or one criba evidence pack of graph nodes from one paper (ADR-0013).
+   - The LLM receives one section of text per call, one criba evidence pack of graph nodes from one paper (ADR-0013), one paper's verified sentences for internal links, or one background pack about one concept (ADR-0015).
    - No telemetry, analytics or remote logging. (SYS-SEC-01…06)
    - The backend binds to `127.0.0.1` only and follows the same allowlist. Every request passes the Host check, the Origin allowlist and the pairing token (BE0-SEC-01…04). The extension reaches it only at `127.0.0.1:8765` (BE1-SEC-02). It sends the paper's DOI, to look it up (BE1-SEC-03, OP3-SEC-01), and, from OP4, the page's visible text blocks to `POST /api/v1/text`; page text goes to no other host except, one section or one evidence pack per call, the user's chosen LLM host (D40).
 2. **Secrets.** LLM API keys live only in the OS keychain, kept by the backend (`backend/src/biovidgen/keys.py`, keyring; D45, owner 2026-12-10). The extension sends a key once to `POST /api/v1/provider/key` and never stores it. Keys never appear in `chrome.storage`, the data folder, logs, answers, exports, diagnostics, prompts, fixtures or commits. (SYS-SEC-10…15, OP5-SEC-09, OP5-SEC-12)
@@ -112,9 +112,10 @@ Each rule is guarded by stop-ship tests in the catalog.
    - Boundary lint enforces this. (SYS-SEC-26, OP5V-SEC-01)
 5. **Verified means verbatim.** Never add fuzzy matching to OP5V. Any change to the normaliser needs a `NORMALISER_VERSION` bump. (OP5V-PROP-01…03, OP5V-CFG-01)
 6. **Retraction wording.** Never write "no retractado" or "not retracted". Write "no se encontró retractación en {fuentes} al {fecha}". (OP12-PROP-01)
-7. **LLM boundary** (amended by ADR-0013, 2026-12-10).
+7. **LLM boundary** (amended by ADR-0013, 2026-12-10, and ADR-0015, 2026-12-11).
    - Call the model without tools.
    - Send one section of text (OP5 summaries) or one criba evidence pack: graph nodes from one paper, each node's sentence with its section and offsets, within the provider's context budget (ADR-0013).
+   - Or (ADR-0015, owner 2026-12-11) one paper's verified sentences and topic names, to propose internal links between them; or one background pack about one concept (its source is still open).
    - Treat page text, and the student's typed question, as data, wrapped in nonce delimiters.
    - Constrain output to a schema.
    - Output is untrusted until OP5V validates it. (OP5-SEC-*)

@@ -497,6 +497,10 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-UNIT-20 | UNIT | authors, keywords, status | with a model summary: BY author and TAGGED keyword (OP3 cache, shared nodes), HAS_STATUS to one status node (latest OP12 check) | PR |
 | KG1-UNIT-21 | UNIT | pack reads sections | a summary quote no KG1 rule found reaches the KGQ pack as a `claim` node | PR |
 | KG1-UNIT-22 | INT | Resumir links | Resumir with AI on a built paper rewrites its sections (KG1.link row, sizes only); on an unbuilt paper builds nothing; Resumir without AI leaves no sections | PR |
+| KG1-UNIT-24 | UNIT | links pack (ADR-0015 inc. 4) | the paper's contained sentences numbered C1… in section order, once per section, verbatim; topics T1…; NOT_BUILT / NO_STRUCTURE | PR |
+| KG1-UNIT-25 | UNIT | links check | keeps only links between sent items in the allowed directions (methodology PRODUCES results, results SUPPORTS conclusions, conclusion FILLS gap, conclusion CONTRIBUTES_TO topic); drops unknown, reversed, wrong-kind, self, repeated; cap; BAD_OUTPUT | PR |
+| KG1-UNIT-26 | UNIT | links stored | `ai_proposed` edges survive a rebuild while their sentences remain, are pruned when one goes, cleared by a new summary and by a stub summary | PR |
+| KG1-UNIT-27 | INT | Resumir proposes links | AI Resumir on a built paper: one links call, one KG1.links row (sizes only), links stored; no call without AI | PR |
 | KG1-UNIT-23 | UNIT | SECTIONS question | each section's sentences in section order, once per section, keyed by section, with quotes; prerequisite concepts as background items; the Mapa shows one group per section (VW1 e2e) | PR |
 | KG1-PROP-01 | PROP | offsets | for generated texts (astral characters included), every quote's UTF-16 offsets slice its section to the quote text | PR |
 | KG1-PROP-02 | PROP | no verdicts | no answer text outside quotes contains a verdict word (es, en) or "no retractado" / "not retracted" | PR |
@@ -512,6 +516,8 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-SEC-05 | SEC | copyright storage (D46) | no section text in `kg_nodes` / `kg_edges`: only the graph's sentences; the full text lives in process memory for the last 32 papers | PR |
 | KG1-SEC-06 | SEC | forget (D46) | `POST /api/v1/forget?doi=` removes the paper's node, edges, in-memory text and stored summaries; shared nodes of other papers stay; token and Origin required | PR |
 | KG1-SEC-07 | SEC | retention (D46) | a paper built more than 90 days ago is deleted at start and at the next build | PR |
+| KG1-SEC-09 | SEC | links call (rule 7, ADR-0015) | one call per attempt: system prompt, the pack inside nonce delimiters (`<<` escaped), strict schema, temperature 0, no tools; fallback then UPSTREAM; sizes only | PR 🛑 |
+| KG1-SEC-10 | SEC | links internal (ADR-0015 Q4) | every criba answer is identical with and without stored AI links | PR 🛑 |
 | KG1-SEC-08 | SEC | forget sections (D46) | forgetting a paper deletes its section and status nodes and all its edges; shared concept, author and keyword nodes stay; no full section text stored | PR 🛑 |
 | KG1-RES-01 | RES | client failures | 503, 404, 400, a broken contract and no token map to codes; never shown as an answer | PR |
 | KG1-E2E-01 | E2E | panel | nothing is asked until a question is picked; design with its sentence and section; assumed knowledge labelled background; not found worded as "no se encontró en el texto disponible"; undefined abbreviation | PR |
