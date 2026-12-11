@@ -48,6 +48,11 @@ def _get(db: Path, doi: str) -> Article | None:
         return None
 
 
+def cached(db: Path, doi: str) -> Article | None:
+    """The cached record, fresh or not, with no network call (KG1 sections read authors and keywords from it)."""
+    return _get(db, doi)
+
+
 def _put(db: Path, article: Article) -> None:
     """One statement, one transaction: no partial record. Upsert by DOI, so repeating it is harmless."""
     with connect(db) as c:

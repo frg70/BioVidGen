@@ -9,6 +9,7 @@ import itertools
 import json
 import sqlite3
 import time
+import unicodedata
 from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -17,9 +18,11 @@ from pathlib import Path
 from ..db import connect
 from ..log import LogEntry, append
 from ..scholarly import http
+from ..scholarly.check import latest
 from ..scholarly.contracts import Article
-from ..scholarly.resolve import Fetch
+from ..scholarly.resolve import Fetch, cached
 from ..summary.contracts import ArticleText
+from ..summary.validate import get_latest_summary
 from . import landscape as ls
 from .contracts import BuildSummary
 from .extract import LEXICON_VERSION, ORDER, Extracted, extract
@@ -28,6 +31,20 @@ Node = tuple[str, str, str, dict]  # id, kind, label, body
 Edge = tuple[str, str, str, dict]  # src, rel, dst, body
 
 
+# ADR-0015 increment 1: the owner's fields as sections of the paper. KG1 fact kinds go to the section they inform.
+SECTIONS = ("main_topic", "prerequisites", "methodology", "results", "conclusions")
+SECTION_OF = {
+    "design": "methodology",
+    "method": "methodology",
+    "sample_size": "methodology",
+    "aim": "main_topic",
+    "gap": "main_topic",
+    "contribution": "conclusions",
+    "limitation": "conclusions",
+    "assumed": "prerequisites",
+}
+FACT_KIND = {"HAS_DESIGN": "design", "USES_METHOD": "method", "ASSUMES": "assumed"}
+LINK_RELS = ("HAS_SECTION", "CONTAINS", "NEEDS", "BY", "TAGGED", "HAS_STATUS")
 MAX_TEXTS = 32
 RETAIN_DAYS = 90
 # (db path, doi) -> {section: text}. ponytail: one process-wide LRU; lost on restart, then MENTIONS searches sentences.
@@ -46,12 +63,17 @@ def _remember(db: Path, doi: str, sections: dict[str, str]) -> None:
         TEXTS.popitem(last=False)
 
 
+def _own(doi: str) -> list[str]:
+    """The nodes that belong to one paper: it, its sections and its status. Every other node is shared."""
+    return [f"paper:{doi}", f"status:{doi}", *(f"section:{doi}:{s}" for s in SECTIONS)]
+
+
 def forget(db: Path, doi: str) -> None:
-    """Deletes one paper's node and edges, and its text in memory. Shared nodes stay: they hold no paper text."""
+    """Deletes one paper's nodes and edges, and its text in memory. Shared nodes stay: they hold no paper text."""
     TEXTS.pop((str(db), doi), None)
     with connect(db) as c:
         c.execute("DELETE FROM kg_edges WHERE paper = ?", (doi,))
-        c.execute("DELETE FROM kg_nodes WHERE id = ?", (f"paper:{doi}",))
+        c.executemany("DELETE FROM kg_nodes WHERE id = ?", [(i,) for i in _own(doi)])
 
 
 def expire(db: Path, now: float) -> None:
@@ -88,9 +110,11 @@ class GraphBuilder:
         land, calls = self._landscape(doi)
         nodes, edges = _graph(article, got, land, self._now())
         saved = True
+        linked: dict[str, int] = {}
         try:
             expire(self._db, self._now())
             _write(self._db, doi, nodes, edges)
+            linked = self.link(doi)
             _remember(self._db, doi, {name: s.text for name, s in article.sections.items()})
         except sqlite3.Error:
             saved = False
@@ -115,12 +139,34 @@ class GraphBuilder:
                     "defined": len(got.defined),
                     "assumed": len(got.assumed_abbreviations),
                     "landscape_ok": int(land is not None),
-                    "edges": len(edges),
+                    "edges": len(edges) + linked.get("edges", 0),
                     "calls": calls,
                 },
             ),
         )
         return summary
+
+    def link(self, doi: str, run_id: str | None = None) -> dict[str, int]:
+        """Rewrites the paper's sections (ADR-0015 increment 1) from the stores as they are now: KG1 facts, the latest
+        Summary, the OP3 cache and the latest status. Called after a build and after Resumir. No LLM, no network."""
+        with connect(self._db) as c:
+            if c.execute("SELECT 1 FROM kg_nodes WHERE id = ?", (f"paper:{doi}",)).fetchone() is None:
+                return {}
+            marks = ",".join("?" * len(LINK_RELS))
+            rows = c.execute(
+                f"SELECT rel, dst, body FROM kg_edges WHERE paper = ? AND rel NOT IN ({marks}) ORDER BY rowid",  # noqa: S608 (marks is only "?,?…")
+                (doi, *LINK_RELS),
+            ).fetchall()
+        nodes, edges = _sections(doi, [(r, d, json.loads(b)) for r, d, b in rows], self._db)
+        with connect(self._db) as c:  # one transaction: readers never see a paper without its sections
+            c.execute(f"DELETE FROM kg_edges WHERE paper = ? AND rel IN ({marks})", (doi, *LINK_RELS))  # noqa: S608
+            c.executemany("DELETE FROM kg_nodes WHERE id = ?", [(i,) for i in _own(doi)[1:]])
+            _insert(c, doi, nodes, edges)
+        sizes = {"sections": sum(r == "HAS_SECTION" for _, r, _, _ in edges), "edges": len(edges)}
+        if run_id is not None:
+            append(self._db, LogEntry(at=_iso(self._now()), run_id=run_id, op="KG1.link", sizes=sizes,
+                   duration_ms=0, outcome="ok", error_code=None))  # fmt: skip
+        return sizes
 
     def _landscape(self, doi: str) -> tuple[tuple[ls.Record, dict[str, ls.Work], list[ls.Work]] | None, int]:
         """1 free record call, then list calls: works in chunks of 100 and the 10 most cited citing works."""
@@ -216,15 +262,71 @@ def _graph(
     return nodes, edges
 
 
+def _fold(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c)).strip()
+
+
+def _sections(doi: str, facts: list[tuple[str, str, dict]], db: Path) -> tuple[list[Node], list[Edge]]:
+    paper = f"paper:{doi}"
+    bodies: dict[str, dict] = {}
+    nodes: list[Node] = []
+    edges: list[Edge] = []
+
+    def section(name: str, body: dict | None = None) -> str:
+        bodies.setdefault(name, {}).update(body or {})
+        return f"section:{doi}:{name}"
+
+    for rel, dst, body in facts:
+        kind = body.get("kind") or FACT_KIND.get(rel)
+        if "quote" in body and kind in SECTION_OF:
+            edges.append((section(SECTION_OF[kind]), "CONTAINS", dst, {"kind": kind, "quote": body["quote"]}))
+    summary = get_latest_summary(db, doi)
+    if summary is not None:
+        for slot, s in summary.sections.items():
+            sid = section(slot, {"summaryEs": s.summaryEs, "status": s.status})
+            for i, e in enumerate(s.evidence):
+                quote = {"section": e.section, "start": e.start, "end": e.end, "text": e.quote}
+                edges.append((sid, "CONTAINS", f"claim:{doi}:{slot}:{i}", {"kind": "claim", "quote": quote}))
+        if summary.mainTopic:
+            section("main_topic", {"text": summary.mainTopic})
+        for t in summary.prerequisiteTopics:
+            cid = f"concept:{_fold(t.topic)}"
+            nodes.append((cid, "concept", t.topic, {}))
+            edges.append((section("prerequisites"), "NEEDS", cid, {"label": t.label}))
+    for name, body in bodies.items():
+        nodes.append((f"section:{doi}:{name}", "section", name, body))
+        edges.append((paper, "HAS_SECTION", f"section:{doi}:{name}", {}))
+    article = cached(db, doi)
+    if article is not None:
+        for a in article.authors:
+            aid = f"author:{a.orcid or _fold(a.name)}"
+            nodes.append((aid, "author", a.name, {"orcid": a.orcid}))
+            edges.append((paper, "BY", aid, {}))
+        for k in article.keywords:
+            kid = f"keyword:{_fold(k.term)}"
+            nodes.append((kid, "keyword", k.term, {}))
+            edges.append((paper, "TAGGED", kid, {"source": k.source, "score": k.score}))
+    status = latest(db, doi)
+    if status is not None:
+        body = status.model_dump(include={"retractionNature", "isPreprint", "checkedAt", "completeness"})
+        nodes.append((f"status:{doi}", "status", status.retractionNature, body))
+        edges.append((paper, "HAS_STATUS", f"status:{doi}", {}))
+    return nodes, edges
+
+
 def _write(db: Path, doi: str, nodes: list[Node], edges: list[Edge]) -> None:
     with connect(db) as c:
         c.execute("DELETE FROM kg_edges WHERE paper = ?", (doi,))
-        c.executemany(
-            "INSERT INTO kg_nodes (id, kind, label, body) VALUES (?, ?, ?, ?) "
-            "ON CONFLICT(id) DO UPDATE SET label = excluded.label, body = excluded.body",
-            [(i, k, label, json.dumps(b)) for i, k, label, b in nodes],
-        )
-        c.executemany(
-            "INSERT OR IGNORE INTO kg_edges (paper, src, rel, dst, body) VALUES (?, ?, ?, ?, ?)",
-            [(doi, s, r, d, json.dumps(b)) for s, r, d, b in edges],
-        )
+        _insert(c, doi, nodes, edges)
+
+
+def _insert(c: sqlite3.Connection, doi: str, nodes: list[Node], edges: list[Edge]) -> None:
+    c.executemany(
+        "INSERT INTO kg_nodes (id, kind, label, body) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(id) DO UPDATE SET label = excluded.label, body = excluded.body",
+        [(i, k, label, json.dumps(b)) for i, k, label, b in nodes],
+    )
+    c.executemany(
+        "INSERT OR IGNORE INTO kg_edges (paper, src, rel, dst, body) VALUES (?, ?, ?, ?, ?)",
+        [(doi, s, r, d, json.dumps(b)) for s, r, d, b in edges],
+    )

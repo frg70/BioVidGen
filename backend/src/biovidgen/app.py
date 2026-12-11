@@ -207,6 +207,8 @@ def create_app(
                    duration_ms=int((time.perf_counter() - start) * 1000), sizes=sizes))  # fmt: skip
         if failed:
             return JSONResponse({"error": result}, status_code=422 if result == "ALL_SECTIONS_FAILED" else 500)
+        with contextlib.suppress(sqlite3.Error):  # ADR-0015: the paper's sections take the new summary
+            await run_in_threadpool(graph.link, text.doi_norm, run_id)
         return JSONResponse(result.model_dump(mode="json"))
 
     @app.get("/api/v1/provider")

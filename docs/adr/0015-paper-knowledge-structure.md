@@ -1,6 +1,6 @@
 # ADR-0015: The paper knowledge structure: field sections, linked claims, prerequisites
 
-Status: **Proposed** (2026-12-11). Drafted after the owner said the structure they asked for was never built:
+Status: **Proposed** (2026-12-11). **Increment 1 (skeleton) and increment 2 (OP5 call 1) built 2026-12-11**: both hold under every answer to the open questions (the owner's words already require sections). Prerequisite background sections, claim links and the graph walk for KGQ wait for the answers. Drafted after the owner said the structure they asked for was never built:
 
 > "the structure I gave you implies more than simple RAG it creates a graph with different linkage and the previous requirements section makes it obbligatory to add sections and that the LLM (for QA and retrieving) are just tools that work on top but apparently the structure was never built"
 

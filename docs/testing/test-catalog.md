@@ -492,6 +492,11 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-UNIT-15 | UNIT | CONNECTIONS | two stored papers sharing a cited work and a method → both shares listed; a paper never connects to itself | PR |
 | KG1-UNIT-16 | UNIT | ABBREVIATION | defined → expansion + sentence; undefined → "no se define en el artículo" + first-use sentence, provenance background | PR |
 | KG1-UNIT-17 | UNIT | MENTIONS after a restart (D46) | with no text in memory, MENTIONS searches the stored sentences only | PR |
+| KG1-UNIT-18 | UNIT | sections without a summary (ADR-0015) | every built paper gets main topic, methodology and conclusions sections from KG1's facts (aim/gap, design/method/n, contribution/limitation; assumed abbreviations to prerequisites); each contained sentence verbatim | PR |
+| KG1-UNIT-19 | UNIT | sections from the summary | OP5V quotes join their section as `claim`; slot text and status on the section; main topic from OP5 call 1; prerequisites NEED shared concept nodes labelled background knowledge; a rebuild keeps them | PR |
+| KG1-UNIT-20 | UNIT | authors, keywords, status | BY author and TAGGED keyword (OP3 cache, shared nodes), HAS_STATUS to one status node (latest OP12 check) | PR |
+| KG1-UNIT-21 | UNIT | pack reads sections | a summary quote no KG1 rule found reaches the KGQ pack as a `claim` node | PR |
+| KG1-UNIT-22 | INT | Resumir links | Resumir on a built paper rewrites its sections (KG1.link row, sizes only); on an unbuilt paper builds nothing | PR |
 | KG1-PROP-01 | PROP | offsets | for generated texts (astral characters included), every quote's UTF-16 offsets slice its section to the quote text | PR |
 | KG1-PROP-02 | PROP | no verdicts | no answer text outside quotes contains a verdict word (es, en) or "no retractado" / "not retracted" | PR |
 | KG1-SEC-01 | SEC | rule 1 | every landscape URL is api.openalex.org with only a DOI or W ids; paper text never appears in a URL | PR |
@@ -506,6 +511,7 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-SEC-05 | SEC | copyright storage (D46) | no section text in `kg_nodes` / `kg_edges`: only the graph's sentences; the full text lives in process memory for the last 32 papers | PR |
 | KG1-SEC-06 | SEC | forget (D46) | `POST /api/v1/forget?doi=` removes the paper's node, edges, in-memory text and stored summaries; shared nodes of other papers stay; token and Origin required | PR |
 | KG1-SEC-07 | SEC | retention (D46) | a paper built more than 90 days ago is deleted at start and at the next build | PR |
+| KG1-SEC-08 | SEC | forget sections (D46) | forgetting a paper deletes its section and status nodes and all its edges; shared concept, author and keyword nodes stay; no full section text stored | PR 🛑 |
 | KG1-RES-01 | RES | client failures | 503, 404, 400, a broken contract and no token map to codes; never shown as an answer | PR |
 | KG1-E2E-01 | E2E | panel | nothing is asked until a question is picked; design with its sentence and section; assumed knowledge labelled background; not found worded as "no se encontró en el texto disponible"; undefined abbreviation | PR |
 | KG1-A11Y-01 | A11Y | panel | criba is a labelled region; answers land in a polite live region; questions work from the keyboard; no images or scripts in answers | PR |

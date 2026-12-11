@@ -77,3 +77,12 @@ Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py`, `
 - `POST /api/v1/forget?doi=` (panel: **Olvidar este artículo**) deletes the paper's node and edges, its text in memory and every stored Summary of it. Shared nodes (designs, methods, topics, works) stay: they hold no paper text.
 - A paper built more than 90 days ago is deleted at backend start and at each build. Graphs stored before D46 lose their `sections` at start.
 - Check by hand: `sqlite3 <data dir>/biovidgen.sqlite3 "select count(*) from kg_nodes where body like '%"sections"%'"` answers 0.
+
+## Sections (ADR-0015 increment 1, 2026-12-11)
+- `GraphBuilder.link(doi, run_id)` rewrites one paper's section part in one transaction: `HAS_SECTION` paper → `section:{doi}:{main_topic|prerequisites|methodology|results|conclusions}`; `CONTAINS` section → sentence (KG1 facts by kind; OP5V quotes as `claim:{doi}:{slot}:{i}`), each edge with its quote; `NEEDS` prerequisites → shared `concept:{folded name}` (label `background_knowledge`); `BY` author, `TAGGED` keyword (OP3 cache), `HAS_STATUS` → `status:{doi}` (latest OP12 check).
+- Runs at the end of every build and after every stored summary (`POST /api/v1/summary`; log row `KG1.link`, sizes only). No LLM, no network.
+- `forget` deletes the paper's own nodes (paper, sections, status); shared concept, author and keyword nodes stay.
+- The KGQ pack takes `CONTAINS` quotes like any graph node (kind `claim` for summary quotes).
+- Practice set, no summary, AI off (2026-12-11): methodology 11/11 papers, conclusions 11/11, prerequisites 11/11, main topic 10/11, results 0/11 (no KG1 rule feeds results; Resumir fills it). Prerequisites hold up to 30 sentences with undefined abbreviations each: noisy until OP5 call 1 adds topic concepts.
+- Not yet: prerequisite background sections, claim-to-claim links, the Mapa view of sections, the graph walk for KGQ (ADR-0015 questions). `mutation_run.py --unit kg1` has not been rerun on this code (nightly will).
+
