@@ -23,6 +23,7 @@
 - `BIOVIDGEN_LLM_PROVIDER`: `openrouter` (default) or `nvidia` (`integrate.api.nvidia.com`, `nvidia/nemotron-3.5-super-vl-120b-a12b`, no fallback model). An unknown name stops the backend at start (OP5-CFG-02).
 - Dev run with a key from a file, never read into the repo or a log: `uv run --env-file C:/path/to/.env biovidgen` where the file holds `NVIDIA_API_KEY=…` (or `OPENROUTER_API_KEY=…`). Use forward slashes: uv read a Windows path with backslashes as `C:Users…`. The keychain still wins when both are set (OP5-SEC-13).
 - Live check: `cd extension && npx tsx scripts/p0-exit.ts <dir outside the repo> --ai`.
+- NVIDIA trial terms (read 2026-12-11): evaluation only, not production; NVIDIA may use inputs and outputs to improve its models; generated text may not be distributed. Use it for owner test runs on open-access papers only, and never commit or share what it writes.
 - NVIDIA model is a reasoning model: 3–4k reasoning tokens per section; do not set `max_tokens` near 4096 or the answer is cut before any JSON (probe 2026-12-10: `finish_reason` "length", empty content).
 
 ## Diagnose

@@ -118,7 +118,7 @@ Update this file at the end of every working session, in the same PR as the work
 - [x] **ADR-0008 accepted** (owner 2026-12-10: keep the gate, hide AI by default). Options → **Resúmenes con IA (experimental)**, off by default (`chrome.storage.local` `aiSummaries`); the panel posts `?ai=1`; the backend uses the model only with `ai=1` and a key, else the stub (OP5-UNIT-25).
 - [x] **D47 NVIDIA provider** (owner 2026-12-10: "use NVIDIA_API_KEY in the .env, do not read it"): `BIOVIDGEN_LLM_PROVIDER=nvidia`, `nvidia/nemotron-3.5-super-vl-120b-a12b`, `response_format` json_schema; dev key from `<PROVIDER>_API_KEY` in the backend's environment (`uv run --env-file C:/…/.env`, forward slashes). `.env` is ignored; never read it.
   - **First live run** (P0 exit papers, `p0-exit.ts --ai`): 3/3 to export, 60–86 s model time per paper, 9–12k completion tokens (mostly reasoning); OP5V verified **3/9** slots (all conclusions). Held back by OP5V: summary numbers in no quote (6), quotes > 400 chars (2), quote not found (1). A first run had 3 empty slots, the second none; OP5.llm now logs tokens, cut, empty (OBS-02). Prompt changes need QFB review (OP5-HUM-01).
-  - NVIDIA trial limits and data use **not verified**.
+  - NVIDIA trial terms read 2026-12-11 (register): evaluation only, not production; inputs/outputs may improve NVIDIA models (§3.3); generated text not distributable (§4.2) → fixture keeps no model text; dev/owner provider only. Rate number not in the terms.
   - OP5-CON-01: one live NVIDIA answer recorded (`backend/tests/fixtures/op5/nvidia-chat.json`, CC-BY PLOS ONE abstract, reasoning text removed); the test parses it and finds its quotes in the section.
 
 Human track, in parallel. It is on the critical path through ADR-0008.
@@ -183,6 +183,7 @@ Format: fact (date, source).
 - Prompt API names and `responseConstraint`
 - the Ollama version that added structured outputs
 - per-provider `response_format: json_schema` (docs read 2026-12-10, see S5; live call still needed for OpenRouter, Gemini, Groq; NVIDIA verified live 2026-12-10)
+- NVIDIA free rate limit (40 RPM per third parties only; the trial terms give no number)
 - licences of DOMPurify, mustache, Stryker (Dexie = Apache-2.0 and eslint-plugin-boundaries = MIT verified 2026-11-05; zod-to-json-schema not needed)
 - whether `America/Mexico_City` has no DST
 
