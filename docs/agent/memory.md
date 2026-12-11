@@ -190,6 +190,7 @@ Format: fact (date, source).
 | 0010 | **Accepted** 2026-11-05 | One local Python backend (FastAPI + SQLite, 127.0.0.1) shared by the extension (thin client) and a local web app. Amends 0006. |
 | 0012 | **Accepted** 2026-12-10 | Paper knowledge graph (Mapa + Criba): rules + OpenAlex ids, 16 fixed questions (option A). |
 | 0013 | **Accepted** 2026-12-10 | Free-form criba questions by the LLM over one evidence pack of graph nodes (section is a node attribute, no per-section cap; provider budget only), claims checked by OP5V. Amends rule 7. Built after OP5, OP5V, S1, S5. |
+| 0014 | **Decided** 2026-12-10: keep manual pairing | Automatic pairing (Origin-gated route), one-click page and native messaging compared; owner kept copying until the installer (native messaging). The card now copies a Windows+R command that opens the token in Notepad. |
 | 0001, 0002 | Superseded by 0006 | |
 | 0005 | Withdrawn | |
 
