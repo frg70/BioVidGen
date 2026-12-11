@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const read = (p: string) => JSON.parse(readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8'));
@@ -13,35 +13,23 @@ const URL_ = `https://journals.plos.org/plosone/article?id=${DOI}`;
 const TOKEN = 'a'.repeat(64);
 const QUOTE = 'Patients received text reminders for twelve weeks and adherence was measured monthly.';
 
-/** WCAG 2.1 A/AA rules; the catalog's bar is no serious or critical violation. */
-async function axe(page: Page, label: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  const blocking = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  const summary = violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
-  expect(blocking, `${label}\n${summary.join('\n')}`).toEqual([]);
-}
+type Backend = {
+  state: string;
+  token: string;
+  summary?: unknown;
+  articles: Map<string, unknown>;
+  statuses: Map<string, unknown>;
+  cribas: Map<string, unknown>;
+};
 
-test('SYS-A11Y-01 axe: the panel (pairing, and fully used) and the options page have no serious or critical WCAG 2.1 AA violation', async ({
-  context,
-  extensionId,
-  serviceWorker,
-  sites,
-  backend,
-}) => {
+/** One paper page, and a backend that answers every panel call for it. */
+function seed(sites: Map<string, string>, backend: Backend): void {
   sites.set(
     URL_,
     `<!doctype html><html lang="en"><head><meta name="citation_doi" content="${DOI}"><meta name="citation_title" content="Adherence trial"></head><body><article><h2>Methods</h2><p>${QUOTE}</p></article></body></html>`,
   );
   backend.state = 'on';
   backend.token = TOKEN;
-
-  // 1. Not paired yet: the pairing card.
-  const panel = await context.newPage();
-  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
-  await expect(panel.getByRole('button', { name: 'Copiar comando' })).toBeVisible();
-  await axe(panel, 'panel, pairing');
-
-  // 2. Paired, with every section used once.
   const section = (status: string, quote: string | null) => ({
     summaryEs: '[pendiente]',
     status,
@@ -70,16 +58,24 @@ test('SYS-A11Y-01 axe: the panel (pairing, and fully used) and the options page 
   backend.cribas.set(`${DOI}|SAMPLE`, answer('SAMPLE', CRIBA.DESIGN));
   backend.cribas.set(`${DOI}|CONTRIBUTION`, answer('CONTRIBUTION', CRIBA.GAP));
   backend.cribas.set(`${DOI}|ASSUMED`, answer('ASSUMED', CRIBA.ASSUMED));
+}
+
+/** Pairs the extension, (re)loads the panel and opens the paper in another tab. */
+async function openPaired(context: BrowserContext, serviceWorker: Worker, panel: Page, extensionId: string): Promise<void> {
   await serviceWorker.evaluate(async (token) => {
     const chrome = (globalThis as unknown as { chrome: { storage: { local: { set(items: object): Promise<void> } } } }).chrome;
     await chrome.storage.local.set({ backendToken: token });
   }, TOKEN);
-  await panel.reload();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await expect(panel.getByRole('status').first()).toHaveText('Conectado a BioVidGen en esta computadora.');
   const paper = await context.newPage();
   await paper.goto(URL_);
   await paper.bringToFront();
+  await expect(panel.locator('#paper-title')).toHaveText('Adherence trial');
+}
 
+/** Uses every section of the panel once. */
+async function useEverything(panel: Page): Promise<void> {
   await panel.getByRole('button', { name: 'Resumir' }).click();
   await expect(panel.getByRole('article', { name: 'Metodología' }).locator('blockquote')).toHaveText(QUOTE);
   const criba = panel.getByRole('region', { name: 'Criba: preguntas sobre el artículo' });
@@ -90,11 +86,106 @@ test('SYS-A11Y-01 axe: the panel (pairing, and fully used) and the options page 
   await map.getByRole('button', { name: 'Dibujar el mapa' }).click();
   await expect(map.getByRole('group', { name: /^Mapa: / })).toBeVisible();
   await panel.locator('details.diagnostics > summary').click();
+}
+
+/** WCAG 2.1 A/AA rules; the catalog's bar is no serious or critical violation. */
+async function axe(page: Page, label: string): Promise<void> {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const blocking = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  const summary = violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+  expect(blocking, `${label}\n${summary.join('\n')}`).toEqual([]);
+}
+
+test('SYS-A11Y-01 axe: the panel (pairing, and fully used) and the options page have no serious or critical WCAG 2.1 AA violation', async ({
+  context,
+  extensionId,
+  serviceWorker,
+  sites,
+  backend,
+}) => {
+  seed(sites, backend);
+
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panel.getByRole('button', { name: 'Copiar comando' })).toBeVisible();
+  await axe(panel, 'panel, pairing');
+
+  await openPaired(context, serviceWorker, panel, extensionId);
+  await useEverything(panel);
   await axe(panel, 'panel, used');
 
-  // 3. Options page.
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/options.html`);
   await expect(options.getByRole('table')).toBeVisible();
   await axe(options, 'options');
 });
+
+test('SYS-A11Y-02 keyboard only: status → summarise → quotes → export with Tab and Enter, no mouse', async ({
+  context,
+  extensionId,
+  serviceWorker,
+  sites,
+  backend,
+}) => {
+  seed(sites, backend);
+  const panel = await context.newPage();
+  await openPaired(context, serviceWorker, panel, extensionId);
+  await expect(panel.locator('.status-band')).toContainText('No se encontró retractación');
+
+  /** Presses Tab until `target` has focus; fails if it is not reachable within `max` presses. */
+  const tabTo = async (name: string, max = 80) => {
+    const target = panel.getByRole('button', { name, exact: true });
+    for (let i = 0; i < max; i++) {
+      if (await target.evaluate((el) => el === document.activeElement)) return;
+      await panel.keyboard.press('Tab');
+    }
+    throw new Error(`"${name}" not reachable by Tab`);
+  };
+  await panel.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await tabTo('Resumir');
+  await panel.keyboard.press('Enter');
+  const methods = panel.getByRole('article', { name: 'Metodología' });
+  await expect(methods.locator('blockquote')).toHaveText(QUOTE);
+
+  await panel.evaluate(() => {
+    const w = window as unknown as { copied: string | null };
+    w.copied = null;
+    navigator.clipboard.writeText = async (text: string) => {
+      w.copied = text;
+    };
+  });
+  await expect(panel.getByRole('button', { name: 'Copiar hoja de lectura' })).toBeEnabled();
+  await tabTo('Copiar hoja de lectura');
+  await panel.keyboard.press('Enter');
+  await expect.poll(() => panel.evaluate(() => (window as unknown as { copied: string | null }).copied)).toContain(QUOTE);
+});
+
+for (const width of [320, 240]) {
+  test(`SYS-A11Y-06 ${width} px wide (${width === 320 ? 'narrowest panel' : '480 px panel at 200% zoom'}): no horizontal scroll and no clipped text`, async ({
+    context,
+    extensionId,
+    serviceWorker,
+    sites,
+    backend,
+  }) => {
+    seed(sites, backend);
+    const panel = await context.newPage();
+    await panel.setViewportSize({ width, height: 900 });
+    await openPaired(context, serviceWorker, panel, extensionId);
+    await useEverything(panel);
+    const problems = await panel.evaluate(() => {
+      const out: string[] = [];
+      const root = document.documentElement;
+      if (root.scrollWidth > root.clientWidth + 1) out.push(`page scrolls sideways: ${root.scrollWidth} > ${root.clientWidth}`);
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+        const style = getComputedStyle(el);
+        const clips = ['hidden', 'clip'].includes(style.overflowX) || style.textOverflow === 'ellipsis';
+        if (clips && el.scrollWidth > el.clientWidth + 1 && el.textContent?.trim()) out.push(`${el.tagName.toLowerCase()}.${el.className}: text clipped`);
+        const box = el.getBoundingClientRect();
+        if (box.width > 0 && box.right > root.clientWidth + 1 && style.position !== 'fixed') out.push(`${el.tagName.toLowerCase()}.${el.className}: ends at ${Math.round(box.right)} px`);
+      }
+      return out;
+    });
+    expect(problems).toEqual([]);
+  });
+}
