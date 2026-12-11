@@ -2,8 +2,8 @@
 
 The owner (2026-12-11): papers are the references where an idea was first present and later used. A sentence that
 states an idea with a citation marker names the reference it came from; this module finds which. Rules only: numeric
-markers ("[4]", "[3, 5]", "[4-6]") and author-year ("(Smith et al., 2020)", "Smith et al. (2020)"). Superscript
-markers are lost in page text and are not read.
+markers ("[4]", "[3, 5]", "[4-6]", also in round brackets) and author-year ("(Smith et al., 2020)",
+"Smith et al. (2020)"). Superscript markers are lost in page text and are not read.
 """
 
 import re
@@ -17,7 +17,9 @@ _NUMBER = re.compile(r"^\s*(?:\[(\d{1,4})\]|(\d{1,4})[.)])\s*")
 _DOI = re.compile(r"10\.\d{4,9}/[^\s\"<>]+", re.I)
 _YEAR = re.compile(r"\b(19\d{2}|20\d{2})[a-z]?\b")
 _NAME = re.compile(r"[^\W\d_][\w'\u2019-]*")
-_BRACKET = re.compile(r"\[(\s*\d{1,4}\s*(?:[-\u2013]\s*\d{1,4}\s*)?(?:,\s*\d{1,4}\s*(?:[-\u2013]\s*\d{1,4}\s*)?)*)\]")
+# "[4]" or "(4)" (Frontiers, Vancouver). Only numbers in the list count, so "(2015)" or "(99)" give nothing.
+_RANGE = r"\s*\d{1,4}\s*(?:[-\u2013]\s*\d{1,4}\s*)?"
+_BRACKET = re.compile(rf"[\[(]({_RANGE}(?:,{_RANGE})*)[\])]")
 _PAREN = re.compile(r"\(([^()]*\b(?:19|20)\d{2}[a-z]?\b[^()]*)\)")
 _NARRATIVE = re.compile(
     r"([^\W\d_][\w'\u2019-]*)(?: et al\.?| (?:and|y|e|&) [^\W\d_][\w'\u2019-]*)? \(((?:19|20)\d{2})[a-z]?\)"

@@ -124,3 +124,19 @@ def test_kg2_unit_09_reference_links() -> None:
         except ValidationError:
             continue
         raise AssertionError(bad)
+
+
+def test_kg2_unit_11_round_bracket_numbers() -> None:
+    """KG2-UNIT-11 numeric markers in round brackets (Frontiers, Vancouver style: "(1)", "(1, 2)", "(3-5)") resolve like
+    square ones; a year, a confidence interval, a count and a number outside the list do not."""
+    got = refs()
+    assert rf.cited("Quality of life depends on health (1).", got) == ["10.1016/s0140-6736(20)30001-1"]
+    assert rf.cited("Social context matters (1, 2), as do values (4\u20136).", got) == [
+        "10.1016/s0140-6736(20)30001-1",
+        "10.21149/abc.123",
+        "10.2337/dc17-0001",
+        "10.1136/bmj.h1",
+        "10.1234/x.6",
+    ]
+    for none in ("Trials began (2015).", "HbA1c fell (95% CI 1.2-3.4).", "Patients (n = 5) left.", "Seen (99)."):
+        assert rf.cited(none, got) == [], none
