@@ -57,8 +57,13 @@ Gotchas:
   - 42 survivors. Most are in `long_form` (Schwartz-Hearst index arithmetic: the tests cover the outcome on real abbreviations, not each step). Equivalent: `Literal` strings, `rstrip("sX")`, `range(3)` on a 4-level chain, `quote(safe="/X")`, the ms factor.
   - The runner printed survivors in cp1252 and crashed on the first non-Latin-1 one; stdout now replaces what it cannot encode.
 
-## KGQ: free-form questions, deterministic half (ADR-0013)
-Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py` (`KGQ-*`). No route yet: OP5 calls it.
+## KGQ: free-form questions (ADR-0013)
+Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py`, `test_kgq_llm.py` (`KGQ-*`), e2e `tests/e2e/kgq.spec.ts`.
+
+- Route `POST /api/v1/criba/free?doi=…&ai=1`, body `{"question": "…"}`: 409 `AI_OFF` without `ai=1` or a key (ADR-0008), 400 `BAD_QUESTION`, 502 `UPSTREAM` or `BAD_OUTPUT`. A paper not built yet is built from its OpenAlex abstract; the panel sends the page text first.
+- `ask(pack, key)`: one call to the chosen OP5 provider (`BIOVIDGEN_LLM_PROVIDER`), strict `ANSWER_SCHEMA`, no tools, no repair; retries and the fallback model as OP5. Log row `KGQ.ask`: nodes, landscape, dropped, calls, tokens, claims, kept. Never the question.
+- Panel: **Preguntar a la IA** beside **Preguntar**, only while Options → Resúmenes con IA is on.
+- Live 2026-12-11 (NVIDIA, three P0 exit papers, "¿Qué variables ajustaron en el análisis y por qué?"): 3/3 answered, one call each, 17–23 s, 29–45 nodes, 0 dropped, 11 of 13 claims kept, all from the paper with verbatim quotes.
 
 - `pack(db, doi, question, budget)`: every graph node of the paper that has a sentence, plus the MENTIONS sentences for each question word of 4+ letters. Ranked by question words matched, then kind (mention, design and method, author statements, rest), then paper order. Whole nodes are cut to `budget` characters, then numbered `S1…` in paper order; landscape (topic path, up to 20 cited works) comes last as `L1…`. `NOT_BUILT`, `BAD_QUESTION` (empty or over 500 characters).
 - `prompt(pack)`: instructions, then nodes and the question inside `<<PACK-n>>…<<END-n>>` and `<<QUESTION-n>>…<<END-n>>` with a fresh 16-hex nonce; `<<` inside data becomes `‹‹`.

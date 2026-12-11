@@ -1,6 +1,6 @@
 # BioVidGen — Project memory
 
-Last updated: 2026-12-10.
+Last updated: 2026-12-11.
 
 Update this file at the end of every working session, in the same PR as the work. Keep it short: state, numbers and facts belong here; explanations go in `reasoning.md` or the docs.
 
@@ -73,7 +73,7 @@ Update this file at the end of every working session, in the same PR as the work
   - panel: Criba section asks on demand; a new paper is built from its OpenAlex abstract until OP4 sends full text; 176 unit, 32 e2e;
   - also fixed: licence gate read `(A OR B) AND C` as `A OR (B AND C)` (now a parser; tests added);
   - KGQ (ADR-0013 deterministic half) in `graph/qa.py`: `pack` (one paper's graph nodes + question-term sentences, ranked, cut whole-node to the budget, numbered S1… in paper order; a sentence with several kinds is one node), `prompt` (nonce delimiters, `<<` escaped), `check` (S claims need a verbatim quote from the cited node via OP5V's matcher and no number the quote lacks; L and background labelled; verdicts dropped); 14 tests, catalog KGQ 10/10, mutation 96.8% (first run 61.9%);
-  - not done: the LLM call for free-form questions: ADR-0013 **accepted** 2026-12-10; the pack is graph nodes from one paper (each with its section), bounded only by the provider budget; rule 7 amended; built after OP5, OP5V, S1 and S5.
+  - **KGQ LLM call built 2026-12-11** (owner: "you can use the nvidia api key with nemotron"): `qa.ask` (one call, strict schema, no tools, no repair), `POST /api/v1/criba/free` (question in the body; `ai=1` + key or 409 `AI_OFF`), panel **Preguntar a la IA** only with AI on; injection suite KGQ-SEC-04 (21 planted instructions × 12 obedient outputs); catalog KGQ 15/15. Live (NVIDIA, 3 papers, one question): 3/3 answered, 17–23 s, 11/13 claims kept, all verbatim. Before students: the ≥ 50-question gold set (ADR-0013 item 6).
 - [x] **OP4 Acquire text, DOM** on `feat/op4-acquire-text` (stacked on `feat/kg1-paper-graph`; D39 ArticleText v2 with `declarations`; D40 accepted: blocks to the backend, Readability 0.6.0, pt synonyms, collapsed content, open shadow roots; D41 Readability only without headings):
   - backend `text/`: `POST /api/v1/text` takes visible blocks, segments by heading (en/es/pt, `headings.json`), drops references, back matter → `declarations`, structured-abstract fallback, 200k cap, builds the KG1 graph; answers and logs sizes only;
   - extension `src/text/`: one visibility walk (own style, checkVisibility, layout only for positioned/transformed), closed `<details>` and `aria-expanded` regions kept, open shadow roots; sent on the first criba question about a detected paper, never for a typed DOI;
@@ -119,6 +119,7 @@ Update this file at the end of every working session, in the same PR as the work
 - [x] **D47 NVIDIA provider** (owner 2026-12-10: "use NVIDIA_API_KEY in the .env, do not read it"): `BIOVIDGEN_LLM_PROVIDER=nvidia`, `nvidia/nemotron-3.5-super-vl-120b-a12b`, `response_format` json_schema; dev key from `<PROVIDER>_API_KEY` in the backend's environment (`uv run --env-file C:/…/.env`, forward slashes). `.env` is ignored; never read it.
   - **First live run** (P0 exit papers, `p0-exit.ts --ai`): 3/3 to export, 60–86 s model time per paper, 9–12k completion tokens (mostly reasoning); OP5V verified **3/9** slots (all conclusions). Held back by OP5V: summary numbers in no quote (6), quotes > 400 chars (2), quote not found (1). A first run had 3 empty slots, the second none; OP5.llm now logs tokens, cut, empty (OBS-02). Prompt changes need QFB review (OP5-HUM-01).
   - NVIDIA trial terms read 2026-12-11 (register): evaluation only, not production; inputs/outputs may improve NVIDIA models (§3.3); generated text not distributable (§4.2) → fixture keeps no model text; dev/owner provider only. Rate number not in the terms.
+  - **Prompt v2** (2026-12-11, `prompts/section.v2.txt`; **QFB review pending**, OP5-HUM-01; no CODEOWNERS file yet): quotes 20–300 characters, numbers written as in the quote. Three live runs: 6/9, 5/9, 6/9 verified (v1: 3/9); OP5V rejected 0 quotes (v1: 9). Remaining losses: empty model answers and failed calls. OP5-RES-05 asks an empty draft once more and never caches it. Model time 140–280 s per paper (v1 60–86 s). Open for OP5V's owner: the numbers rule reads "HEI-2015" as −2015, so a summary saying "HEI-2015" is held back (not loosened, rule 5).
   - OP5-CON-01: one live NVIDIA answer recorded (`backend/tests/fixtures/op5/nvidia-chat.json`, CC-BY PLOS ONE abstract, reasoning text removed); the test parses it and finds its quotes in the section.
 
 Human track, in parallel. It is on the critical path through ADR-0008.
@@ -199,7 +200,7 @@ Format: fact (date, source).
 | 0011 | **Accepted** 2026-11-05 | Paper detection reads only a fixed list of 14 publishers. On-click access failed its Chrome test and is out. |
 | 0010 | **Accepted** 2026-11-05 | One local Python backend (FastAPI + SQLite, 127.0.0.1) shared by the extension (thin client) and a local web app. Amends 0006. |
 | 0012 | **Accepted** 2026-12-10 | Paper knowledge graph (Mapa + Criba): rules + OpenAlex ids, 16 fixed questions (option A). |
-| 0013 | **Accepted** 2026-12-10 | Free-form criba questions by the LLM over one evidence pack of graph nodes (section is a node attribute, no per-section cap; provider budget only), claims checked by OP5V. Amends rule 7. Built after OP5, OP5V, S1, S5. |
+| 0013 | **Accepted** 2026-12-10 | Free-form criba questions by the LLM over one evidence pack of graph nodes (section is a node attribute, no per-section cap; provider budget only), claims checked by OP5V. Amends rule 7. LLM call built 2026-12-11 behind the AI switch; gold set still needed. |
 | 0014 | **Decided** 2026-12-10: keep manual pairing | Automatic pairing (Origin-gated route), one-click page and native messaging compared; owner kept copying until the installer (native messaging). The card now copies a Windows+R command that opens the token in Notepad. |
 | 0001, 0002 | Superseded by 0006 | |
 | 0005 | Withdrawn | |
@@ -286,6 +287,7 @@ Append as you find them, one line each, with the date.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
+- 2026-12-11: Owner pointed at the NVIDIA key. Prompt v2 measured live (3/9 → 6/9, 0 OP5V rejections); empty-answer retry (RES-05); ADR-0013 LLM call built test-first (red 25 → green), first live free-form answers. History rewrite of `3ae4949` still awaits the owner.
 - 2026-12-10 (d): Owner accepted ADR-0008 (AI hidden by default) and asked for a live run on NVIDIA from `.env`. Built the switch and D47 test-first (red 4 → green); probed NVIDIA structured output live; two live runs, 3/9 slots verified, failures are OP5V number and length rules.
 - 2026-12-10 (c): Spike OP4 H1/H2 recorded; OP5 stub, OP13 export, VW5, VW3 and VW1 built; ADR-0014 (owner kept manual pairing, copy-command added). P0 exit run 3/3 on real pages after fixing the stub's subheading quotes.
 - 2026-12-10 (b): OP4 built test-first. Backend half: segmenter + route (red: collection error → 22 green); a pre-existing KG1 timing test failed from Windows clock ticks (fixed). Extension half: extractor, client, panel; PERF-01 first 4.9–6.5 s, fixed to 1.26–1.40 s by one style read per element and Readability only without headings (D41).

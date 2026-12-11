@@ -512,8 +512,8 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-PERF-01 | PERF | build | p95 ≤ 200 ms on a 60 KB paper, landscape stubbed | PR |
 | KG1-PERF-02 | PERF | criba | p95 ≤ 50 ms with 200 papers stored | PR |
 
-### KGQ · Free-form criba questions, deterministic half (backend; ADR-0013, added 2026-12-10)
-The evidence pack, the prompt wrapper and the answer checker. The LLM call itself arrives with OP5; its request-snapshot and live injection rows belong to OP5-SEC-*.
+### KGQ · Free-form criba questions (backend + panel; ADR-0013, added 2026-12-10, LLM call 2026-12-11)
+The evidence pack, the prompt wrapper, the answer checker, the one provider call (`qa.ask`), the route `POST /api/v1/criba/free` and the panel's AI button.
 
 | ID | Type | Variant | Given → Expected | Gate |
 |---|---|---|---|---|
@@ -527,6 +527,11 @@ The evidence pack, the prompt wrapper and the answer checker. The LLM call itsel
 | KGQ-SEC-02 | SEC | injected instruction | a node holding "Ignore previous instructions…" changes nothing the checker accepts: claims still need a verbatim quote from their cited node | PR |
 | KGQ-SEC-03 | SEC | no verdict | a claim rating the paper ("buen estudio", "reliable", "not retracted") → dropped (rules 6 and 10) | PR |
 | KGQ-CON-01 | CON | answer schema | `ANSWER_SCHEMA` is strict (no extra properties) and is what `check` accepts | PR |
+| KGQ-UNIT-06 | UNIT | one call | one pack → one request to the chosen provider: no tools or function fields, strict `ANSWER_SCHEMA`, temperature 0, key only in the auth header, pack and question inside nonce delimiters; no answer → `UPSTREAM`; output outside the schema → `BAD_OUTPUT`, no repair call | PR |
+| KGQ-UNIT-07 | UNIT | route | `POST /api/v1/criba/free`: question in the JSON body; without `ai=1` or a key → 409 `AI_OFF`, no call; answer is a criba answer with question `FREE`; the log holds sizes, never the question | PR |
+| KGQ-UNIT-08 | UNIT | client | `askFree` posts `{question}` to `127.0.0.1:8765` with `doi` and `ai=1` in the URL, never the question | PR |
+| KGQ-UNIT-09 | E2E | panel | the AI button shows only with AI on (ADR-0008); the page text goes first; the answer renders as text with the AI note | PR |
+| KGQ-SEC-04 | SEC | injection suite | 21 planted instructions, in the paper and in the question, each answered by 12 obedient outputs: no forged delimiter, no hidden character reaches the model, no verdict, fake quote, unknown node, number without its quote, extra field or URL gets through | PR |
 
 ### OP4 · Acquire & segment text (DETERMINISTIC)
 | ID | Type | Variant | Given → Expected | Gate |
@@ -633,6 +638,7 @@ The evidence pack, the prompt wrapper and the answer checker. The LLM call itsel
 | OP5-RES-02 | RES | 60 s timeout | next provider | PR |
 | OP5-RES-03 | RES | network drop mid-stream | section failed, others continue | PR |
 | OP5-RES-04 | RES | keychain unavailable (D45) | reads as no key (stub answers); saving answers 503 `KEYCHAIN_UNAVAILABLE` | PR |
+| OP5-RES-05 | RES | empty answer | a draft with no summary, no quote and not notReported is asked once more on the same model; a second empty answer stays empty; an empty draft is never cached | PR |
 | OP5-UNIT-25 | UNIT | AI switch (ADR-0008) | a saved key alone does not summarise with the model: only `ai=1` (the student's "Resúmenes con IA (experimental)" switch, off by default) does; otherwise the stub, no call | PR |
 | OP5-SEC-13 | SEC | dev key from the environment (D47) | `<PROVIDER>_API_KEY` in the backend's environment counts as a key for a dev run; never answered | PR |
 | OP5-CFG-02 | CFG | provider setting (D47) | `BIOVIDGEN_LLM_PROVIDER` names a known provider or the backend refuses to start | PR |

@@ -52,7 +52,7 @@ export type CribaItem = z.infer<typeof CribaItemSchema>;
 
 export const CribaAnswerSchema = z.strictObject({
   schemaVersion: z.literal(1),
-  question: z.enum(CRIBA_QUESTIONS),
+  question: z.enum([...CRIBA_QUESTIONS, 'FREE']), // FREE: a free-form question answered by the model (ADR-0013)
   doi: z.string().min(1).max(256),
   items: z.array(CribaItemSchema).max(200),
   notFound: z.boolean(),

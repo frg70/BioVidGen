@@ -1,12 +1,15 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { browser } from 'wxt/browser';
+import { AI_SUMMARIES_KEY } from '../../src/backend/client';
 import type { ArticleCode } from '../../src/backend/client';
 import type { CribaAnswer, CribaItem, CribaQuestion } from '../../src/contracts/criba';
 import { t, type MessageKey } from '../../src/core/i18n';
 import type { Result } from '../../src/core/result';
 import { routeQuestion } from '../../src/summary/route-question';
 
-/** Asks one criba question about a DOI through the backend (KG1). Null while the backend is not paired. */
-export type Ask = (doi: string, question: CribaQuestion, arg?: string) => Promise<Result<CribaAnswer, ArticleCode>>;
+/** Asks one criba question about a DOI through the backend (KG1); FREE sends `arg`, the typed question, to the
+ * student's model (ADR-0013). Null while the backend is not paired. */
+export type Ask = (doi: string, question: CribaQuestion | 'FREE', arg?: string) => Promise<Result<CribaAnswer, ArticleCode>>;
 
 /** Questions with no argument, in the order a journal club reads a paper. Asked only when the student clicks. */
 const ASKED: CribaQuestion[] = ['DESIGN', 'SAMPLE', 'STATISTICS', 'AIM', 'GAP', 'CONTRIBUTION', 'LIMITATIONS', 'COI', 'ASSUMED'];
@@ -30,7 +33,7 @@ export function Answer({ answer }: { answer: CribaAnswer }) {
   return (
     <>
       {answer.textSource === 'abstract_only' ? <p>{t('cribaAbstractOnly')}</p> : null}
-      {answer.landscape === 'unavailable' && LANDSCAPE.includes(answer.question) ? <p>{t('cribaLandscapeDown')}</p> : null}
+      {answer.landscape === 'unavailable' && (LANDSCAPE as readonly string[]).includes(answer.question) ? <p>{t('cribaLandscapeDown')}</p> : null}
       {notDefined ? <p>{t('cribaNotDefined')}</p> : answer.notFound ? <p>{t('cribaNotFound')}</p> : null}
       <ul>
         {answer.items.map((item, i) => (
@@ -50,15 +53,20 @@ export function Answer({ answer }: { answer: CribaAnswer }) {
 
 /** KG1 criba: questions over the paper graph. Every answer says where it comes from; none rates the paper. */
 export function Criba({ doi, ask }: { doi: string; ask: Ask }) {
-  const [asked, setAsked] = useState<CribaQuestion | null>(null);
+  const [asked, setAsked] = useState<CribaQuestion | 'FREE' | null>(null);
   const [result, setResult] = useState<Result<CribaAnswer, ArticleCode> | 'asking' | null>(null);
   const [term, setTerm] = useState('');
   const [typed, setTyped] = useState('');
   const [unrouted, setUnrouted] = useState(false);
   const [asArg, setAsArg] = useState<string | null>(null);
+  const [aiOn, setAiOn] = useState(false);
   const latest = useRef(0);
+  useEffect(() => {
+    // ADR-0008: the AI button exists only while the student has AI turned on in Options.
+    void browser.storage.local.get(AI_SUMMARIES_KEY).then((got) => setAiOn(got[AI_SUMMARIES_KEY] === true));
+  }, []);
 
-  const run = (q: CribaQuestion, arg?: string) => {
+  const run = (q: CribaQuestion | 'FREE', arg?: string) => {
     const mine = ++latest.current; // only the last question asked is shown
     setAsked(q);
     setAsArg(arg ?? null);
@@ -91,9 +99,20 @@ export function Criba({ doi, ask }: { doi: string; ask: Ask }) {
         <button class="primary" type="submit">
           {t('cribaAskSubmit')}
         </button>
+        {aiOn ? (
+          <button
+            type="button"
+            onClick={() => {
+              const value = typed.trim();
+              if (value) run('FREE', value.slice(0, 500));
+            }}
+          >
+            {t('cribaAskAi')}
+          </button>
+        ) : null}
       </form>
       {unrouted ? <p role="alert">{t('cribaAskUnrouted')}</p> : null}
-      <p class="note">{t('cribaAskNote')}</p>
+      <p class="note">{t(aiOn ? 'cribaAskNoteAi' : 'cribaAskNote')}</p>
       <ul class="chips">
         {ASKED.map((q) => (
           <li key={q}>
@@ -120,9 +139,10 @@ export function Criba({ doi, ask }: { doi: string; ask: Ask }) {
         <button type="submit">{question('MENTIONS')}</button>
       </form>
       <div class="answer" role="status" aria-live="polite">
-        {asked && result !== null ? <h4>{asArg ? `${question(asked)} «${asArg}»` : question(asked)}</h4> : null}
+        {asked && result !== null ? <h4>{asked === 'FREE' ? `«${asArg ?? ''}»` : asArg ? `${question(asked)} «${asArg}»` : question(asked)}</h4> : null}
         {result === 'asking' ? <p>{t('cribaAsking')}</p> : null}
         {result !== null && result !== 'asking' && !result.ok ? <p>{t('cribaUnavailable')}</p> : null}
+        {result !== null && result !== 'asking' && result.ok && asked === 'FREE' ? <p class="note">{t('cribaAiNote')}</p> : null}
         {result !== null && result !== 'asking' && result.ok ? <Answer answer={result.value} /> : null}
       </div>
     </section>

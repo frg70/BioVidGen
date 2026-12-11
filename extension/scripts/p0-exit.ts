@@ -6,7 +6,8 @@
  *   npx tsx scripts/p0-exit.ts <dir outside the repo> [--ai]
  *
  * `--ai` turns on "Resúmenes con IA (experimental)" (ADR-0008): the backend then summarises with its provider and
- * key, if it has one; else the P0 stub answers and the row says so.
+ * key, if it has one; else the P0 stub answers and the row says so. It also asks one free-form criba question with
+ * "Preguntar a la IA" (ADR-0013) and writes the shown answer next to the export.
  *
  * Exports hold quotes from the papers: keep `<dir>` outside the repo.
  */
@@ -21,6 +22,7 @@ const PAPERS = [
   { publisher: 'BMC', doi: '10.1186/s12889-024-20729-w' },
 ];
 
+const FREE_QUESTION = '¿Qué variables ajustaron en el análisis y por qué?';
 const dir = process.argv[2];
 const ai = process.argv.includes('--ai');
 if (!dir) throw new Error('usage: npx tsx scripts/p0-exit.ts <dir>');
@@ -85,6 +87,24 @@ for (const p of PAPERS) {
     const name = p.doi.replace(/[^\w.-]+/g, '_');
     writeFileSync(join(dir, `${name}.md`), sheet);
     row.export = { bytes: sheet.length, hasStatus: sheet.includes('## Estado de publicación'), quotes: (sheet.match(/^> (?!—)/gm) ?? []).length };
+    if (ai) {
+      // ADR-0013: one free-form question, end to end (page text → graph → evidence pack → model → check → panel).
+      const criba = panel.getByRole('region', { name: 'Criba: preguntas sobre el artículo' });
+      await criba.getByLabel('Tu pregunta').fill(FREE_QUESTION);
+      const asked = Date.now();
+      await criba.getByRole('button', { name: 'Preguntar a la IA' }).click();
+      const shown = criba.getByRole('status');
+      await until(async () => (await shown.getByText(/^Respuesta de tu modelo de IA|^No se pudo consultar/).count()) > 0, 600_000);
+      const sources = await shown.locator('li small').allInnerTexts();
+      row.free = {
+        seconds: Math.round((Date.now() - asked) / 100) / 10,
+        answered: (await shown.getByText(/^No se pudo consultar/).count()) === 0,
+        claims: sources.length,
+        fromPaper: sources.filter((x) => x.includes('Del artículo')).length,
+        background: sources.filter((x) => x.includes('Conocimiento previo')).length,
+      };
+      writeFileSync(join(dir, `${name}-free.txt`), await shown.innerText());
+    }
     row.ok = true;
     await page.close();
   } catch (e) {

@@ -30,6 +30,9 @@ export interface BackendStub {
   /** ADR-0008: whether each of those asked for the AI path (`?ai=1`). */
   aiAsked: boolean[];
   summary?: unknown;
+  /** ADR-0013 bodies received on POST /api/v1/criba/free; answered with `free` when set, else 409 AI_OFF. */
+  freeAsked: unknown[];
+  free?: unknown;
   /** D46 DOIs received on POST /api/v1/forget. */
   forgotten: string[];
   /** D45 bodies received on POST /api/v1/provider/key; a key is "set" after the first. */
@@ -61,6 +64,10 @@ async function answerAsBackend(route: Route, backend: BackendStub): Promise<void
     const params = new URL(request.url()).searchParams;
     const found = backend.cribas.get(`${params.get('doi') ?? ''}|${params.get('q') ?? ''}`);
     return found === undefined ? route.fulfill({ status: 503, json: { error: 'UPSTREAM_DOWN' } }) : route.fulfill({ status: 200, json: found });
+  }
+  if (path === '/api/v1/criba/free' && request.method() === 'POST') {
+    backend.freeAsked.push({ url: request.url(), body: request.postDataJSON() });
+    return backend.free === undefined ? route.fulfill({ status: 409, json: { error: 'AI_OFF' } }) : route.fulfill({ status: 200, json: backend.free });
   }
   if (path === '/api/v1/text' && request.method() === 'POST') {
     const body = request.postDataJSON() as { doi: string };
@@ -121,7 +128,7 @@ export const test = base.extend<{
   },
   // eslint-disable-next-line no-empty-pattern
   backend: async ({}, use) => {
-    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map(), texts: [], summaries: [], aiAsked: [], forgotten: [], keys: [] });
+    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map(), texts: [], summaries: [], aiAsked: [], freeAsked: [], forgotten: [], keys: [] });
   },
   context: async ({ egress, pages, sites, backend }, use) => {
     const context = await chromium.launchPersistentContext('', {

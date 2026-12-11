@@ -51,6 +51,7 @@ function setup(
     if (url.startsWith(ARTICLE)) return opts.articleBody?.() ?? json(PLOS);
     if (url.startsWith(CHECK)) return opts.checkBody?.() ?? json(CHECKS.retraction);
     if (url.startsWith(CRIBA_URL)) return opts.cribaBody?.() ?? json(CRIBA.DESIGN);
+    if (url.startsWith('http://127.0.0.1:8765/api/v1/criba/free?')) return json({ ...CRIBA.DESIGN, question: 'FREE' });
     if (url === TEXT_URL) return opts.textBody?.() ?? json(SUMMARY);
     if (url === 'http://127.0.0.1:8765/api/v1/provider/key') return opts.keyBody?.() ?? json({ keySet: true });
     if (url === 'http://127.0.0.1:8765/api/v1/provider/key/delete') return json({ keySet: false });
@@ -284,6 +285,19 @@ describe('backend client: criba (KG1)', () => {
     await client.summary('10.1/a', page, newRunId());
     await client.summary('10.1/a', page, newRunId(), true);
     expect(calls.map((c) => c.url)).toEqual(['http://127.0.0.1:8765/api/v1/summary', 'http://127.0.0.1:8765/api/v1/summary?ai=1']);
+  });
+
+  it('KGQ-UNIT-08 askFree() posts the typed question in the body, never in the URL, with ai=1 (ADR-0013, ADR-0008)', async () => {
+    const { client, calls } = setup({ stored: TOKEN });
+    const asked = '¿Por qué usaron regresión logística?';
+    const got = await client.askFree('10.1234/kg.a1', asked, newRunId());
+    expect(got.ok && got.value.question).toBe('FREE');
+    const url = new URL(calls[0]?.url ?? '');
+    expect([url.host, url.pathname, [...url.searchParams.entries()], calls[0]?.init.method]).toEqual(['127.0.0.1:8765', '/api/v1/criba/free', [['doi', '10.1234/kg.a1'], ['ai', '1']], 'POST']);
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ question: asked });
+    expect(calls[0]?.url).not.toContain('regres');
+    expect(new Headers(calls[0]?.init.headers).get('X-BVG-Token')).toBe(TOKEN);
+    expect(code(await setup({}).client.askFree('10.1/a', asked, newRunId()))).toBe('UNPAIRED');
   });
 
   it('KG1-SEC-06 forget() posts only the DOI, with the token and run id, to the local backend', async () => {

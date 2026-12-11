@@ -17,7 +17,9 @@ from . import __version__
 from .config import Settings
 from .db import migrate
 from .graph import build as graph_store
+from .graph import qa
 from .graph.build import GraphBuilder, abstract_text
+from .graph.contracts import CribaAnswer
 from .graph.criba import answer as criba_answer
 from .keys import KeyStore
 from .log import LogEntry, append, is_run_id, new_run_id
@@ -48,6 +50,13 @@ CHECK_ERRORS = {"UPSTREAM_DOWN": 503}
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+class QuestionBody(BaseModel):
+    """ADR-0013: the student's typed question; `qa.pack` refuses it empty or over 500 characters."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    question: str = Field(max_length=2000)
 
 
 class KeyBody(BaseModel):
@@ -219,14 +228,55 @@ def create_app(
             return JSONResponse({"error": "BAD_DOI"}, status_code=400)
         result = criba_answer(settings.db_path, doi, q, arg)
         if result == "NOT_BUILT":
-            resolved = resolver.resolve(doi, request.state.run_id)
-            if isinstance(resolved, str):
-                return JSONResponse({"error": resolved}, status_code=ARTICLE_ERRORS[resolved])
-            graph.build(abstract_text(resolved.article), request.state.run_id)
+            if refused := build_from_abstract(doi, request.state.run_id):
+                return refused
             result = criba_answer(settings.db_path, doi, q, arg)
         if isinstance(result, str):
             return JSONResponse({"error": result}, status_code=404 if result == "NOT_BUILT" else 400)
         return JSONResponse(result.model_dump(mode="json"))
+
+    def build_from_abstract(doi: str, run_id: str) -> JSONResponse | None:
+        """A paper never built is built from its OpenAlex abstract (OP3; only the DOI goes out)."""
+        resolved = resolver.resolve(doi, run_id)
+        if isinstance(resolved, str):
+            return JSONResponse({"error": resolved}, status_code=ARTICLE_ERRORS[resolved])
+        graph.build(abstract_text(resolved.article), run_id)
+        return None
+
+    @app.post("/api/v1/criba/free")
+    async def criba_free(request: Request, doi: str = "", ai: int = 0) -> JSONResponse:
+        """ADR-0013: a free-form question, in the body (never in a URL or a log), answered by the model from one
+        evidence pack of this paper's graph nodes; only claims `qa.check` supports come back. The model is asked only
+        with `ai=1` and a key (ADR-0008)."""
+        start = time.perf_counter()
+        if not DOI.fullmatch(doi):
+            return JSONResponse({"error": "BAD_DOI"}, status_code=400)
+        try:
+            question = QuestionBody.model_validate(await request.json()).question
+        except (ValidationError, ValueError):
+            return JSONResponse({"error": "BAD_BODY"}, status_code=422)
+        key = api_key() if ai == 1 else None
+        if not key:
+            return JSONResponse({"error": "AI_OFF"}, status_code=409)
+        run_id = request.state.run_id
+        p = qa.pack(settings.db_path, doi, question, llm.BUDGET_CHARS)
+        if p == "NOT_BUILT":
+            if refused := await run_in_threadpool(build_from_abstract, doi, run_id):
+                return refused
+            p = qa.pack(settings.db_path, doi, question, llm.BUDGET_CHARS)
+        if isinstance(p, str):
+            return JSONResponse({"error": p}, status_code=404 if p == "NOT_BUILT" else 400)
+        items, sizes = await run_in_threadpool(qa.ask, p, key, provider=chosen, post=post)
+        failed = isinstance(items, str)
+        with contextlib.suppress(sqlite3.Error):
+            append(settings.db_path, LogEntry(at=_now(), run_id=run_id, op="KGQ.ask",
+                   outcome="error" if failed else "ok", error_code=items if failed else None,
+                   duration_ms=int((time.perf_counter() - start) * 1000), sizes=sizes))  # fmt: skip
+        if isinstance(items, str):
+            return JSONResponse({"error": items}, status_code=502)
+        found = CribaAnswer(question="FREE", doi=doi, items=items, notFound=not items,
+                            landscape=p.landscapeStatus, textSource=p.textSource)  # type: ignore[arg-type]  # fmt: skip
+        return JSONResponse(found.model_dump(mode="json"))
 
     # Route names for the log; never log the raw (attacker-controlled) path.
     op_names = {getattr(r, "path", ""): getattr(r, "name", "") for r in app.routes}

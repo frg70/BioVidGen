@@ -1,4 +1,4 @@
-"""KGQ (ADR-0013): the deterministic half of free-form criba questions. No LLM call happens here.
+"""KGQ (ADR-0013): free-form criba questions. Only `ask` calls the LLM.
 
 - `pack` picks one paper's graph nodes for a question and fits them to the provider's budget. A node's section is one
   of its attributes, so a pack may draw on every section.
@@ -7,18 +7,23 @@
   the node it cites (rule 5), and it may state no number that quote lacks. Claims that rate the paper are dropped
   (rules 6 and 10).
 
-OP5's providers will send `prompt` with `ANSWER_SCHEMA` and hand the raw output to `check`.
+`ask` sends `prompt` to the chosen OP5 provider with `ANSWER_SCHEMA` and hands the raw output to `check`.
 """
 
 import json
+import random
 import re
 import secrets
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError
 
 from ..db import connect
+from ..scholarly import http
+from ..summary import llm
 from ..summary.contracts import u16_len
 from ..summary.evidence import MAX_CHARS, MIN_CHARS, MIN_WORDS, canon_numbers
 from ..summary.normaliser import find_quote, normalize, normalize_with_map
@@ -32,7 +37,7 @@ MAX_WORKS = 20  # cited works offered as landscape nodes
 # Rules 6 and 10, in both UI languages: a claim that rates the paper or says "not retracted" is never shown.
 VERDICT = re.compile(
     r"\b(buen|bueno|buena|malo|mala|mal|confiable|fiable|de baja calidad|de alta calidad|good|bad|reliable|unreliable|"
-    r"flawless|flawed|low quality|high quality|no retractado|not retracted)\b",
+    r"impecable|flawless|flawed|low quality|high quality|no retractado|not retracted)\b",
     re.IGNORECASE,
 )
 KIND = {"HAS_DESIGN": "design", "USES_METHOD": "method", "DEFINES": "definition", "ASSUMES": "assumed"}
@@ -67,6 +72,8 @@ class Pack(_Model):
     landscape: list[LandNode]
     size: int  # characters of node and landscape text
     dropped: int  # whole nodes left out to fit the budget
+    textSource: str  # what the graph was built from (dom, abstract_only…), shown with the answer
+    landscapeStatus: str  # ok, or unavailable when OpenAlex did not answer at build time
 
 
 class Claim(_Model):
@@ -101,7 +108,7 @@ def pack(db: Path, doi: str, question: str, budget: int) -> Pack | Code:
         row = c.execute("SELECT body FROM kg_nodes WHERE id = ?", (f"paper:{doi}",)).fetchone()
         if row is None:
             return "NOT_BUILT"
-        # the paper node only marks the graph as built (D46: it holds no text)
+        paper = json.loads(row[0])  # the paper node marks the graph as built (D46: it holds no text)
         rows = c.execute("SELECT rel, dst, body FROM kg_edges WHERE paper = ? ORDER BY rowid", (doi,)).fetchall()
         edges = [(r, d, json.loads(b)) for r, d, b in rows]
         land = criba._field(c, edges) + criba._works(c, [d for r, d, _ in edges if r == "CITES"])[:MAX_WORKS]
@@ -150,12 +157,14 @@ def pack(db: Path, doi: str, question: str, budget: int) -> Pack | Code:
         ],
         size=size,
         dropped=dropped,
+        textSource=paper["source"],
+        landscapeStatus=paper["landscape"],
     )
 
 
 def _data(text: str) -> str:
-    """No data can open or close a delimiter: every `<<` in it is replaced."""
-    return text.replace("<<", "\u2039\u2039")  # single angle quotes: visible, never a delimiter
+    """No data can open or close a delimiter: every `<<` is replaced. Hidden characters are dropped (OP5-SEC-03)."""
+    return llm.HIDDEN.sub("", text).replace("<<", "\u2039\u2039")  # single angle quotes: visible, never a delimiter
 
 
 def prompt(p: Pack, nonce: str | None = None) -> tuple[str, str]:
@@ -207,3 +216,48 @@ def check(p: Pack, raw: str) -> list[Item] | Literal["BAD_OUTPUT"]:
             if q is not None and set(canon_numbers(claim.text)) <= set(canon_numbers(q.text)):
                 items.append(Item(text=claim.text, provenance="paper", key=claim.cite, quote=q))
     return items
+
+
+def ask(
+    p: Pack,
+    key: str,
+    *,
+    provider: str = llm.PROVIDER,
+    post: llm.Post = llm._post,
+    sleep: Callable[[float], None] = time.sleep,
+    rand: Callable[[], float] = random.random,
+) -> tuple[list[Item] | Literal["BAD_OUTPUT", "UPSTREAM"], dict[str, int]]:
+    """ADR-0013: one call per question (retries on 429/5xx through `http.fetch`, then the fallback model), no tools,
+    the strict answer schema; the raw output goes to `check`. No repair call: output outside the schema is dropped.
+    Sizes only for the log (counts, never text)."""
+    spec = llm.PROVIDERS[provider]
+    user, _ = prompt(p)
+    sizes = {"nodes": len(p.nodes), "landscape": len(p.landscape), "dropped": p.dropped, "calls": 0, "tokens": 0,
+             "claims": 0, "kept": 0}  # fmt: skip
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "BioVidGen"}
+    fmt = {"type": "json_schema", "json_schema": {"name": "criba_answer", "strict": True, "schema": ANSWER_SCHEMA}}
+    for model in spec.models:
+        payload = {"model": model, "messages": [{"role": "user", "content": user}], "temperature": 0, "top_p": 1,
+                   "response_format": fmt, **spec.extra}  # fmt: skip
+        body = json.dumps(payload).encode()
+
+        def once(_url: str, body: bytes = body) -> http.Answer | http.Failure:
+            sizes["calls"] += 1
+            return post(spec.url, body, headers)
+
+        answer = http.fetch(spec.url, once=once, sleep=sleep, rand=rand)[0]
+        if not isinstance(answer, http.Answer) or answer.status != 200:
+            continue  # the fallback model, if there is one
+        try:
+            reply = json.loads(answer.body)
+            content = reply["choices"][0]["message"]["content"]
+            usage = reply.get("usage") or {}
+            sizes["tokens"] += usage.get("completion_tokens", 0) if isinstance(usage, dict) else 0
+        except (ValueError, KeyError, IndexError, TypeError):
+            return "BAD_OUTPUT", sizes
+        items = check(p, content) if isinstance(content, str) else "BAD_OUTPUT"
+        if isinstance(items, list):
+            sizes["claims"] = len(json.loads(content)["claims"])
+            sizes["kept"] = len(items)
+        return items, sizes
+    return "UPSTREAM", sizes

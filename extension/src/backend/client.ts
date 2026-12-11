@@ -167,6 +167,17 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
     criba: (doi: string, question: CribaQuestion, runId: RunId, arg?: string): Promise<Result<CribaAnswer, ArticleCode>> =>
       byDoi('/api/v1/criba', doi, runId, CribaAnswerSchema, arg === undefined ? { q: question } : { q: question, arg }),
     /**
+     * ADR-0013: a free-form question, answered by the student's model from this paper's graph; only claims the
+     * backend checked come back. The question goes in the body, never in a URL. Only while AI is on (ADR-0008).
+     */
+    async askFree(doi: string, question: string, runId: RunId): Promise<Result<CribaAnswer, ArticleCode>> {
+      const token = await storedToken();
+      if (token === null) return err('UNPAIRED');
+      const url = `${BASE}/api/v1/criba/free?${new URLSearchParams({ doi, ai: '1' }).toString()}`;
+      const headers = { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId, 'Content-Type': 'application/json' };
+      return answer(await http.post(url, JSON.stringify({ question }), { timeoutMs: SUMMARY_TIMEOUT_MS, retry: false, headers }), CribaAnswerSchema);
+    },
+    /**
      * OP4 (D40): the page's visible text, to the backend only. It segments it and builds the paper graph from it;
      * the answer carries sizes, never text.
      */

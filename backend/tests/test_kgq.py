@@ -217,7 +217,16 @@ def hand_pack(*texts: str) -> qa.Pack:
         )
         start += len(t) + 1
     land = [qa.LandNode(id="L1", text="Medicine", openalexId="fields/27")]
-    return qa.Pack(doi=DOI, question="¿Por qué?", nodes=nodes, landscape=land, size=0, dropped=0)
+    return qa.Pack(
+        doi=DOI,
+        question="¿Por qué?",
+        nodes=nodes,
+        landscape=land,
+        size=0,
+        dropped=0,
+        textSource="dom",
+        landscapeStatus="ok",
+    )
 
 
 def test_kgq_sec_01_prompt_format() -> None:

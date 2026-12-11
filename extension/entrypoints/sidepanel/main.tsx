@@ -118,6 +118,7 @@ async function boot() {
   askCriba = async (doi, question, arg) => {
     await sendText(doi); // a failure leaves the abstract-only graph in place: the answer says so
     const runId = newRunId();
+    if (question === 'FREE') return log.op(runId, 'KGQ.ask', () => backend.askFree(doi, arg ?? '', runId)); // ADR-0013
     return log.op(runId, 'KG1.criba', () => backend.criba(doi, question, runId, arg));
   };
   // OP5 (P0 stub) → OP5V: only the detected page's own paper; a typed DOI may not be this page's (rule 1, D40).
