@@ -129,6 +129,8 @@
   "exportUntitled": { "message":"Artículo sin título" },
   "exportStatusHeading": { "message":"Estado de publicación" },
   "exportTopic": { "message":"Tema principal" },
+  "summaryTopic": { "message":"Tema principal" },
+  "summaryPrerequisites": { "message":"Conocimiento previo (no proviene del artículo)" },
   "exportOmitted": { "message":"Sección no verificada — omitida" },
   "exportUnverified": { "message":"NO VERIFICADO" },
   "exportAbstractOnly": { "message":"Basado solo en el resumen del artículo." },

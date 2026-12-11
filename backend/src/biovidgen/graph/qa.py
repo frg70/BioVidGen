@@ -35,12 +35,7 @@ from .extract import ORDER
 QUESTION_MAX = 500
 MAX_CLAIMS = 10
 MAX_WORKS = 20  # cited works offered as landscape nodes
-# Rules 6 and 10, in both UI languages: a claim that rates the paper or says "not retracted" is never shown.
-VERDICT = re.compile(
-    r"\b(buen|bueno|buena|malo|mala|mal|confiable|fiable|de baja calidad|de alta calidad|good|bad|reliable|unreliable|"
-    r"impecable|flawless|flawed|low quality|high quality|no retractado|not retracted)\b",
-    re.IGNORECASE,
-)
+VERDICT = llm.VERDICT  # rules 6 and 10, shared with OP5 call 1
 KIND = {"HAS_DESIGN": "design", "USES_METHOD": "method", "DEFINES": "definition", "ASSUMES": "assumed"}
 INSTRUCTIONS = (
     "Responde en español a la pregunta del estudiante usando solo los nodos del artículo (S…) y del campo (L…).\n"

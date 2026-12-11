@@ -49,6 +49,7 @@ export function Summary({ doi, pageTitle, summarise }: { doi: string; pageTitle:
           </button>
         </p>
       ) : null}
+      {result !== null && result !== 'running' && result.ok ? <Topics summary={result.value} /> : null}
       {result !== null && result !== 'running' && result.ok
         ? SLOTS.map((slot) => {
             const s = result.value.sections[slot];
@@ -73,6 +74,30 @@ export function Summary({ doi, pageTitle, summarise }: { doi: string; pageTitle:
         : null}
       {result !== null && result !== 'running' && result.ok ? <Export doi={doi} pageTitle={pageTitle} summary={result.value} actions={summarise} /> : null}
     </section>
+  );
+}
+
+/** OP5 call 1: main topic and prerequisites. Prerequisites are background knowledge, labelled so (rule 10). */
+function Topics({ summary }: { summary: SummaryData }) {
+  if (!summary.mainTopic && !summary.prerequisiteTopics.length) return null;
+  return (
+    <div class="slot">
+      {summary.mainTopic ? (
+        <p>
+          <strong>{t('summaryTopic')}:</strong> {summary.mainTopic}
+        </p>
+      ) : null}
+      {summary.prerequisiteTopics.length ? (
+        <>
+          <h4 id="summary-prerequisites">{t('summaryPrerequisites')}</h4>
+          <ul aria-labelledby="summary-prerequisites">
+            {summary.prerequisiteTopics.map((p) => (
+              <li key={p.topic}>{p.topic}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
   );
 }
 

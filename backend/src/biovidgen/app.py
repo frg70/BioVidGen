@@ -188,6 +188,13 @@ def create_app(
         if key:  # ADR-0008: only when the student turned on AI summarising (`ai=1`) and a key is set; else the stub
             drafts, meta, sizes = await run_in_threadpool(llm.drafts, text, key, provider=chosen, post=post)
             op = "OP5.llm"
+            got, isizes = await run_in_threadpool(llm.intro, text, key, provider=chosen, post=post)
+            if got is not None:
+                drafts = {**drafts, "intro": got}
+            with contextlib.suppress(sqlite3.Error):
+                append(settings.db_path, LogEntry(at=_now(), run_id=run_id, op="OP5.intro",
+                       outcome="ok" if got else "error", error_code=None if got else "NO_INTRO",
+                       duration_ms=0, sizes=isizes))  # fmt: skip
         else:
             drafts, meta, sizes, op = stub.drafts(text), stub.meta(text), {"sections": len(text.sections)}, "OP5.stub"
         result = await run_in_threadpool(

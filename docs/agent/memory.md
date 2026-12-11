@@ -204,7 +204,7 @@ Format: fact (date, source).
 | 0012 | **Accepted** 2026-12-10 | Paper knowledge graph (Mapa + Criba): rules + OpenAlex ids, 16 fixed questions (option A). |
 | 0013 | **Accepted** 2026-12-10 | Free-form criba questions by the LLM over one evidence pack of graph nodes (section is a node attribute, no per-section cap; provider budget only), claims checked by OP5V. Amends rule 7. LLM call built 2026-12-11 behind the AI switch; gold set still needed. |
 | 0014 | **Decided B** 2026-12-11: automatic pairing | Owner first kept copying (2026-12-10), then asked for automatic pairing. `POST /api/v1/pair` answers the token only to an allowed extension Origin; `BIOVIDGEN_PAIRING=manual` for shared computers; the card stays as fallback. Native messaging with the installer later. |
-| 0015 | **Proposed** 2026-12-11 | Owner: the structure asked for was never built. Field sections (main topic, prerequisites, methodology, results, conclusions) as graph nodes, claims linked (produces, supports, contributes to), prerequisite concepts with labelled background sections; LLM as builder and QA tool on top. Found: OP5 call 1 (main topic, prerequisite topics) never built. Four owner questions open; nothing built. |
+| 0015 | **Proposed** 2026-12-11 | Owner: the structure asked for was never built. Field sections (main topic, prerequisites, methodology, results, conclusions) as graph nodes, claims linked (produces, supports, contributes to), prerequisite concepts with labelled background sections; LLM as builder and QA tool on top. OP5 call 1 (main topic, prerequisite topics) was never built: built 2026-12-11 (increment 2, under every answer), prompt intro.v1 awaits QFB review. Four owner questions open; nothing built. |
 | 0001, 0002 | Superseded by 0006 | |
 | 0005 | Withdrawn | |
 
@@ -290,6 +290,7 @@ Append as you find them, one line each, with the date.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
+- 2026-12-11 (d): Owner: the graph structure asked for was never built. ADR-0015 Proposed (sections, linked claims, prerequisite concepts), four questions open. Built OP5 call 1 test-first (red 4 → green): main topic and prerequisites, panel block. Backend 2,038, unit 213, e2e 48.
 - 2026-12-11 (c): Pairing pushed (`906538e`); security review of the Origin check matched ADR-0014's written trade-off, no change. OP11 batch 1 rerun 28/30 verified (2 notReported). Gold v0 drafted; recall finding; question-term map built test-first (red 2 → green). Owner asked "why not an LLM search"; options given, decision open.
 - 2026-12-11 (b): Owner asked for automatic pairing → ADR-0014 B built test-first (red 3 → green; BE0-SEC-11, BE1-UNIT-08, BE1-E2E-04; BE1-SEC-03 now lists the bodyless pair call). Owner: S5 closed on NVIDIA (no other keys); gold set, blind test and OP11 batch 1 to be drafted by the agent and approved by the owner.
 - 2026-12-11: Owner pointed at the NVIDIA key. Prompt v2 measured live (3/9 → 6/9, 0 OP5V rejections); empty-answer retry (RES-05); ADR-0013 LLM call built test-first (red 25 → green), first live free-form answers. History rewrite of `3ae4949` still awaits the owner.

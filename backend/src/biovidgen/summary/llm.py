@@ -19,7 +19,7 @@ from importlib.resources import files
 from pydantic import ValidationError
 
 from ..scholarly import http
-from .contracts import ArticleText, ProviderMeta, SectionDraft
+from .contracts import ArticleText, IntroDraft, ProviderMeta, SectionDraft
 from .normaliser import NORMALISER_VERSION
 from .stub import SOURCES
 
@@ -59,7 +59,16 @@ NUMERIC = re.compile(r"\d|%|\bp\s*[<=>]")
 _CACHE: dict[tuple, tuple[dict, str]] = {}
 _BREAKER = {"fails": 0, "open_until": 0.0}
 SYSTEM = files(__package__).joinpath("prompts/section.v2.txt").read_text("utf-8")
-PROMPT_HASH = hashlib.sha256(SYSTEM.encode()).hexdigest()[:16]
+INTRO_SYSTEM = files(__package__).joinpath("prompts/intro.v1.txt").read_text("utf-8")  # call 1: topic, prerequisites
+PROMPT_HASH = hashlib.sha256((SYSTEM + INTRO_SYSTEM).encode()).hexdigest()[:16]
+MAX_TOPICS = 10
+INTRO_SOURCES = ("abstract", "introduction")  # one section per call (rule 7): the first the paper has
+# Rules 6 and 10, in both UI languages: text that rates the paper or says "not retracted" is never shown (KGQ too).
+VERDICT = re.compile(
+    r"\b(buen|bueno|buena|malo|mala|mal|confiable|fiable|de baja calidad|de alta calidad|good|bad|reliable|unreliable|"
+    r"impecable|flawless|flawed|low quality|high quality|no retractado|not retracted)\b",
+    re.IGNORECASE,
+)
 DESIGNS = [
     "ensayo clínico aleatorizado",
     "cohorte",
@@ -98,6 +107,85 @@ def _schema(section: str, methodology: bool) -> dict:
         props["design"] = {"type": ["string", "null"], "enum": [*DESIGNS, None]}
         props["n"] = {"type": ["integer", "null"]}
     return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+
+
+INTRO_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "mainTopic": {"type": ["string", "null"]},
+        "prerequisiteTopics": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["mainTopic", "prerequisiteTopics"],
+    "additionalProperties": False,
+}
+
+
+def _clean_intro(raw: object) -> dict | None:
+    """The model's call-1 answer, or None. Topics that are empty, too long or rate the paper are dropped (rule 10)."""
+    if not isinstance(raw, dict) or set(raw) != {"mainTopic", "prerequisiteTopics"}:
+        return None
+    main, topics = raw["mainTopic"], raw["prerequisiteTopics"]
+    if not (main is None or isinstance(main, str)) or not isinstance(topics, list):
+        return None
+    if not all(isinstance(t, str) for t in topics):
+        return None
+
+    def keep(t: str, cap: int) -> str | None:
+        t = HIDDEN.sub("", t).strip()
+        return t if t and len(t) <= cap and not VERDICT.search(t) else None
+
+    kept = [k for k in (keep(t, 100) for t in topics) if k][:MAX_TOPICS]
+    return IntroDraft(mainTopic=keep(main, 200) if main else None, prerequisiteTopics=kept).model_dump()
+
+
+def intro(
+    text: ArticleText,
+    key: str,
+    *,
+    provider: str = PROVIDER,
+    title: str | None = None,
+    post: Post = _post,
+    sleep: Callable[[float], None] = time.sleep,
+    rand: Callable[[], float] = random.random,
+    clock: Callable[[], float] = time.monotonic,
+) -> tuple[dict | None, dict[str, int]]:
+    """OP5 call 1: main topic and prerequisite topics from the abstract (else the introduction), one call. A bad answer
+    gives None and no repair: the three slots matter more. Prerequisites are background knowledge (rule 10)."""
+    sizes = {"calls": 0, "topics": 0, "main": 0}
+    name = next((n for n in INTRO_SOURCES if n in text.sections), None)
+    if name is None or clock() < _BREAKER["open_until"]:
+        return None, sizes
+    body_text, _ = preselect(text.sections[name].text, BUDGET_CHARS)
+    spec = PROVIDERS[provider]
+    cache_key = (text.doi_norm, "intro", hashlib.sha256(body_text.encode()).hexdigest(), PROMPT_HASH, spec.models)
+    got = _CACHE[cache_key][0] if cache_key in _CACHE else None
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "BioVidGen"}
+    messages = [
+        {"role": "system", "content": INTRO_SYSTEM},
+        {"role": "user", "content": _user(title, name, body_text, secrets.token_hex(8))},
+    ]
+    fmt = {"type": "json_schema", "json_schema": {"name": "intro_draft", "strict": True, "schema": INTRO_SCHEMA}}
+    for model in spec.models if got is None else ():
+        payload = {"model": model, "messages": messages, "temperature": 0, "top_p": 1, "response_format": fmt}
+        body = json.dumps({**payload, **spec.extra}).encode()
+
+        def once(_url: str, body: bytes = body) -> http.Answer | http.Failure:
+            sizes["calls"] += 1
+            return post(spec.url, body, headers)
+
+        answer = http.fetch(spec.url, once=once, sleep=sleep, rand=rand)[0]
+        if not isinstance(answer, http.Answer) or answer.status != 200:
+            continue  # refused: the fallback model
+        try:
+            got = _clean_intro(json.loads(json.loads(answer.body)["choices"][0]["message"]["content"]))
+        except (ValueError, KeyError, IndexError, TypeError):
+            got = None
+        if got is not None:
+            _CACHE[cache_key] = (got, model)
+        break  # the model answered: no fallback for a bad answer
+    if got is not None:
+        sizes.update(topics=len(got["prerequisiteTopics"]), main=int(got["mainTopic"] is not None))
+    return got, sizes
 
 
 def reset() -> None:

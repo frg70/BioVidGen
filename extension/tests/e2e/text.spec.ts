@@ -177,8 +177,8 @@ test('OP5-UNIT-01 OP13-E2E-01 skeleton: Resumir sends the visible text to the ba
   backend.summary = {
     doi: DOI,
     pipelineVersion: 'stub-test',
-    mainTopic: null,
-    prerequisiteTopics: [],
+    mainTopic: 'Recordatorios <b>SMS</b>',
+    prerequisiteTopics: [{ topic: 'Adherencia terapéutica', label: 'background_knowledge' }],
     sections: { methodology: section('verified', quote), results: section('verified', quote, '<img src=x onerror=alert(1)>'), conclusions: section('failed', null) },
     provider: 'stub',
     modelId: 'stub-1',
@@ -200,6 +200,11 @@ test('OP5-UNIT-01 OP13-E2E-01 skeleton: Resumir sends the visible text to the ba
   await expect(area.getByRole('article', { name: 'Resultados' })).toContainText('<img src=x onerror=alert(1)>'); // text, not markup (SYS-SEC-20)
   expect(await area.locator('img').count()).toBe(0);
   await expect(area.getByRole('article', { name: 'Conclusiones' })).toContainText('No disponible');
+  // OP5-UNIT-29: main topic and prerequisites, as text; prerequisites under their background label (rule 10).
+  await expect(area.getByText('Tema principal:')).toBeVisible();
+  await expect(area).toContainText('Recordatorios <b>SMS</b>');
+  expect(await area.locator('b').count()).toBe(0);
+  await expect(area.getByRole('list', { name: 'Conocimiento previo (no proviene del artículo)' })).toHaveText('Adherencia terapéutica');
 
 
   // OP13-E2E-01: the click writes the sheet to the clipboard; unverified slots stay out by default.

@@ -129,6 +129,8 @@
   "exportUntitled": { "message":"Untitled article" },
   "exportStatusHeading": { "message":"Publication status" },
   "exportTopic": { "message":"Main topic" },
+  "summaryTopic": { "message":"Main topic" },
+  "summaryPrerequisites": { "message":"Background knowledge (not from the paper)" },
   "exportOmitted": { "message":"Section not verified — left out" },
   "exportUnverified": { "message":"NOT VERIFIED" },
   "exportAbstractOnly": { "message":"Based on the abstract only." },

@@ -645,6 +645,10 @@ The evidence pack, the prompt wrapper, the answer checker, the one provider call
 | OP5-RES-04 | RES | keychain unavailable (D45) | reads as no key (stub answers); saving answers 503 `KEYCHAIN_UNAVAILABLE` | PR |
 | OP5-RES-05 | RES | empty answer | a draft with no summary, no quote and not notReported is asked once more on the same model; a second empty answer stays empty; an empty draft is never cached | PR |
 | OP5-UNIT-25 | UNIT | AI switch (ADR-0008) | a saved key alone does not summarise with the model: only `ai=1` (the student's "Resúmenes con IA (experimental)" switch, off by default) does; otherwise the stub, no call | PR |
+| OP5-UNIT-26 | UNIT | call 1 request | one call on the abstract only, the intro prompt, strict schema (mainTopic, prerequisiteTopics), temperature 0, no tools, key only in the header | PR |
+| OP5-UNIT-27 | UNIT | call 1 source and bounds | introduction when there is no abstract; no call with neither; at most 10 topics; long, empty or rating topics dropped; a rating main topic dropped (rule 10) | PR |
+| OP5-UNIT-28 | UNIT | call 1 failures | non-schema answer or refused call gives no intro and no repair; the summary goes on; a good answer is cached | PR |
+| OP5-UNIT-29 | INT+E2E | main topic and prerequisites shown | with AI on the Summary carries both, prerequisites labelled `background_knowledge`; the stub has none; `OP5.intro` logs counts only; the panel renders them as text under the background label | PR |
 | OP5-SEC-13 | SEC | dev key from the environment (D47) | `<PROVIDER>_API_KEY` in the backend's environment counts as a key for a dev run; never answered | PR |
 | OP5-CFG-02 | CFG | provider setting (D47) | `BIOVIDGEN_LLM_PROVIDER` names a known provider or the backend refuses to start | PR |
 | OP5-OBS-02 | OBS | cut and empty answers | the OP5.llm row counts completion tokens, answers cut by length and empty answers; sizes only | PR |

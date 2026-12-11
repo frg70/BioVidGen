@@ -42,8 +42,8 @@ function seed(sites: Map<string, string>, backend: Backend): void {
   backend.summary = {
     doi: DOI,
     pipelineVersion: 'stub-test',
-    mainTopic: null,
-    prerequisiteTopics: [],
+    mainTopic: 'Recordatorios por SMS',
+    prerequisiteTopics: [{ topic: 'Adherencia terapéutica', label: 'background_knowledge' }],
     sections: { methodology: section('verified', QUOTE), results: section('verified', QUOTE), conclusions: section('failed', null) },
     provider: 'stub',
     modelId: 'stub-1',
