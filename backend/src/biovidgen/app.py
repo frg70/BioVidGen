@@ -29,7 +29,9 @@ from .security import (
     load_or_create_token,
     token_matches,
 )
+from .summary import stub
 from .summary.contracts import ArticleText
+from .summary.validate import validate_and_store
 from .text.contracts import TextBlocks, TextSummary
 from .text.segment import segment
 
@@ -121,6 +123,32 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
         answer = TextSummary(doi=text.doi_norm, source=text.source, usable=text.usable, truncated=text.truncated,
                              sections=lengths, missing=text.missing, graph=built)  # fmt: skip
         return JSONResponse(answer.model_dump(mode="json"))
+
+    @app.post("/api/v1/summary")
+    async def summarise(request: Request) -> JSONResponse:
+        """OP5 (P0 stub) → OP5V: the page's visible blocks → ArticleText → drafts → validated, stored Summary.
+        The text is not kept (OP4-SEC-04); only the Summary, whose quotes are verbatim from it, is stored."""
+        start = time.perf_counter()
+        try:
+            page = TextBlocks.model_validate(await request.json())
+        except (ValidationError, ValueError):
+            return JSONResponse({"error": "BAD_BODY"}, status_code=422)
+        text = segment(page)
+        if not DOI.fullmatch(text.doi_norm):
+            return JSONResponse({"error": "BAD_DOI"}, status_code=400)
+        run_id = request.state.run_id
+        result = await run_in_threadpool(
+            validate_and_store, settings.db_path, run_id, text.doi_norm, stub.drafts(text), text, stub.meta(text)
+        )
+        failed = isinstance(result, str)
+        with contextlib.suppress(sqlite3.Error):
+            append(settings.db_path, LogEntry(at=_now(), run_id=run_id, op="OP5.stub",
+                   outcome="error" if failed else "ok", error_code=result if failed else None,
+                   duration_ms=int((time.perf_counter() - start) * 1000),
+                   sizes={"sections": len(text.sections)}))  # fmt: skip
+        if failed:
+            return JSONResponse({"error": result}, status_code=422 if result == "ALL_SECTIONS_FAILED" else 500)
+        return JSONResponse(result.model_dump(mode="json"))
 
     @app.get("/api/v1/criba")
     def criba(request: Request, doi: str = "", q: str = "", arg: str | None = None) -> JSONResponse:

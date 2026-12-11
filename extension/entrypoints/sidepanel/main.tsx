@@ -13,6 +13,7 @@ import { newRunId } from '../../src/core/runid';
 import { BackendStatus, type BackendView } from './backend';
 import { PaperView, type Check, type Lookup } from './paper';
 import type { Ask } from './criba';
+import type { Summarise } from './summary';
 
 // Composition root. IndexedDB failure falls back to memory-only logging (SVC0 plan §7);
 // the banner for that state belongs to VW1.
@@ -31,10 +32,11 @@ let backendActions: { onRetry: () => void; onPair: (token: string) => void } = {
 let lookupArticle: Lookup | null = null; // one function for the panel's life, so the header asks once per DOI
 let checkStatus: Check | null = null;
 let askCriba: Ask | null = null;
+let summarise: Summarise | null = null;
 function draw() {
   if (!root) return;
   render(
-    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null} ask={backendView === 'paired' ? askCriba : null}>
+    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null} ask={backendView === 'paired' ? askCriba : null} summarise={backendView === 'paired' ? summarise : null}>
       <BackendStatus view={backendView} extensionId={browser.runtime.id} moveFocus={studentActed} {...backendActions} />
     </PaperView>,
     root,
@@ -66,6 +68,12 @@ async function boot() {
   };
   // OP4 (D40): the first question about the detected paper sends the page's visible text to the backend, once per
   // tab and DOI, so answers come from the full text. A typed DOI may not be this page's paper: nothing is sent.
+  const readPage = async (tabId: number, url: string) => {
+    const read = await messaging.sendToTab(GetPageText, tabId, {});
+    if (!read.ok) return read;
+    // The tab may have moved on since detection: text from another address is not this paper's.
+    return read.value.url === url ? ok(read.value.text) : err('PAGE_CHANGED' as const);
+  };
   const sent = new Map<string, Promise<unknown>>();
   const sendText = (doi: string): Promise<unknown> => {
     const page = panel.page;
@@ -76,10 +84,8 @@ async function boot() {
     const tabId = panel.tabId;
     const runId = newRunId();
     const sending = log.op(runId, 'OP4.text', async () => {
-      const read = await messaging.sendToTab(GetPageText, tabId, {});
-      if (!read.ok) return read;
-      // The tab may have moved on since detection: text from another address is not this paper's.
-      return read.value.url === page.url ? backend.text(doi, read.value.text, runId) : err('PAGE_CHANGED');
+      const read = await readPage(tabId, page.url);
+      return read.ok ? backend.text(doi, read.value, runId) : read;
     });
     sent.set(key, sending);
     void sending.then((r) => r.ok || sent.delete(key)); // a failed send is tried again at the next question
@@ -89,6 +95,17 @@ async function boot() {
     await sendText(doi); // a failure leaves the abstract-only graph in place: the answer says so
     const runId = newRunId();
     return log.op(runId, 'KG1.criba', () => backend.criba(doi, question, runId, arg));
+  };
+  // OP5 (P0 stub) → OP5V: only the detected page's own paper; a typed DOI may not be this page's (rule 1, D40).
+  summarise = async (doi) => {
+    const page = panel.page;
+    const tabId = panel.tabId;
+    if (tabId === null || page?.kind !== 'article' || page.doi !== doi || page.doiSource === 'manual') return err('NOT_THIS_PAGE');
+    const runId = newRunId();
+    return log.op(runId, 'OP5.summary', async () => {
+      const read = await readPage(tabId, page.url);
+      return read.ok ? backend.summary(doi, read.value, runId) : read;
+    });
   };
   backendActions = {
     onRetry: () => {

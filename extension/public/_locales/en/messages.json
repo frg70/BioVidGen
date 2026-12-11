@@ -113,5 +113,17 @@
   "cribaSection_results": { "message":"results" },
   "cribaSection_discussion": { "message":"discussion" },
   "cribaSection_conclusions": { "message":"conclusions" },
-  "cribaFromPaper": { "message":"From the paper, $SECTION$","placeholders":{"SECTION":{"content":"$1"}} }
+  "cribaFromPaper": { "message":"From the paper, $SECTION$","placeholders":{"SECTION":{"content":"$1"}} },
+  "summaryTitle": { "message":"Summary" },
+  "summaryRun": { "message":"Summarise" },
+  "summaryRunning": { "message":"Summarising…" },
+  "summaryUnavailable": { "message":"Could not summarise. Check the connection to BioVidGen and try again." },
+  "summaryNotThisPage": { "message":"Only the paper open in this tab can be summarised." },
+  "summarySlot_methodology": { "message":"Methods" },
+  "summarySlot_results": { "message":"Results" },
+  "summarySlot_conclusions": { "message":"Conclusions" },
+  "summaryStatus_verified": { "message":"Quotes verified in the text" },
+  "summaryStatus_no_verificado": { "message":"Not verified" },
+  "summaryStatus_abstract_only": { "message":"From the abstract only" },
+  "summaryStatus_failed": { "message":"Not available" }
 }

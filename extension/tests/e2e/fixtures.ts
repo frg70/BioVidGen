@@ -25,6 +25,9 @@ export interface BackendStub {
   cribas: Map<string, unknown>;
   /** OP4 bodies received on POST /api/v1/text, in order. Each is answered with a sizes-only summary. */
   texts: unknown[];
+  /** OP5 bodies received on POST /api/v1/summary; answered with `summary` (a stored Summary) when set, else 503. */
+  summaries: unknown[];
+  summary?: unknown;
 }
 
 /**
@@ -58,6 +61,10 @@ async function answerAsBackend(route: Route, backend: BackendStub): Promise<void
     backend.texts.push(body);
     const graph = { doi: body.doi, facts: 3, abbreviations: [], landscape: 'ok', saved: true };
     return route.fulfill({ status: 200, json: { doi: body.doi, source: 'dom', usable: true, truncated: false, sections: { methods: 400 }, missing: [], graph } });
+  }
+  if (path === '/api/v1/summary' && request.method() === 'POST') {
+    backend.summaries.push(request.postDataJSON());
+    return backend.summary === undefined ? route.fulfill({ status: 503, json: { error: 'UPSTREAM_DOWN' } }) : route.fulfill({ status: 200, json: backend.summary });
   }
   return route.fulfill({ status: 200, json: { paired: true } });
 }
@@ -93,7 +100,7 @@ export const test = base.extend<{
   },
   // eslint-disable-next-line no-empty-pattern
   backend: async ({}, use) => {
-    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map(), texts: [] });
+    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map(), texts: [], summaries: [] });
   },
   context: async ({ egress, pages, sites, backend }, use) => {
     const context = await chromium.launchPersistentContext('', {

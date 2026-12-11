@@ -145,3 +145,55 @@ test('OP4-PERF-01 a 60k-node page: the DOM path takes p95 ≤ 1.5 s; question to
   expect(p95).toBeLessThanOrEqual(1_500);
   expect(Math.max(...total)).toBeLessThan(3_000);
 });
+
+test('OP5-UNIT-01 skeleton: Resumir sends the visible text to the backend only and shows each slot with its verbatim quote', async ({
+  context,
+  extensionId,
+  serviceWorker,
+  sites,
+  backend,
+  egress,
+}) => {
+  sites.set(URL_, ARTICLE);
+  backend.state = 'on';
+  backend.token = TOKEN;
+  const section = (status: string, quote: string | null, summaryEs = '[pendiente]') => ({
+    summaryEs,
+    status,
+    evidence: quote ? [{ quote, section: 'methods', start: 0, end: quote.length }] : [],
+    rejected: [],
+    numbersUnsupported: [],
+    coverage: 'full',
+  });
+  const quote = 'Patients received text reminders for twelve weeks and adherence was measured monthly.';
+  backend.summary = {
+    doi: DOI,
+    pipelineVersion: 'stub-test',
+    mainTopic: null,
+    prerequisiteTopics: [],
+    sections: { methodology: section('verified', quote), results: section('verified', quote, '<img src=x onerror=alert(1)>'), conclusions: section('failed', null) },
+    provider: 'stub',
+    modelId: 'stub-1',
+    promptHash: 'none',
+    normaliserVersion: '1',
+    createdAt: '2026-12-10T12:00:00Z',
+    schemaVersion: 1,
+  };
+  const panel = await setUp(context, serviceWorker, extensionId);
+  await openPaper(context, URL_);
+
+  const area = panel.getByRole('region', { name: 'Resumen' });
+  await area.getByRole('button', { name: 'Resumir' }).click();
+  const methods = area.getByRole('article', { name: 'Metodología' });
+  await expect(methods.locator('blockquote')).toHaveText(quote);
+  await expect(methods).toContainText('Citas verificadas en el texto');
+  await expect(area.getByRole('article', { name: 'Resultados' })).toContainText('<img src=x onerror=alert(1)>'); // text, not markup (SYS-SEC-20)
+  expect(await area.locator('img').count()).toBe(0);
+  await expect(area.getByRole('article', { name: 'Conclusiones' })).toContainText('No disponible');
+
+  expect(backend.summaries).toHaveLength(1);
+  const sent = backend.summaries[0] as Sent;
+  expect(sent.doi).toBe(DOI);
+  expect(sent.blocks.map((b) => b.text).join('\n')).not.toContain(INJECTION);
+  expect(egress.filter((r) => r.postData && new URL(r.url).host !== BACKEND_HOST)).toEqual([]);
+});

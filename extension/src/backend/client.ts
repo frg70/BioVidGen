@@ -3,6 +3,7 @@ import { ResolvedSchema, type Resolved } from '../contracts/article';
 import { StatusResultSchema, type StatusResult } from '../contracts/status-check';
 import { CribaAnswerSchema, type CribaAnswer, type CribaQuestion } from '../contracts/criba';
 import { TextSummarySchema, type PageText, type TextSummary } from '../contracts/page-text';
+import { SummarySchema, type Summary } from '../contracts/pipeline';
 import { BACKEND_HOST } from '../core/egress';
 import type { Http, HttpResult } from '../core/http';
 import { createDefaultHttp } from '../core/http';
@@ -79,6 +80,14 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
     return answer(await http.get(url, { timeoutMs: 30_000, retry: false, headers: { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId } }), schema);
   }
 
+  /** The page's visible text, to the backend only (OP4, D40). */
+  async function postPage<T>(path: string, doi: string, page: PageText, runId: RunId, schema: z.ZodType<T>): Promise<Result<T, ArticleCode>> {
+    const token = await storedToken();
+    if (token === null) return err('UNPAIRED');
+    const headers = { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId, 'Content-Type': 'application/json' };
+    return answer(await http.post(`${BASE}${path}`, JSON.stringify({ doi, ...page }), { timeoutMs: 30_000, retry: false, headers }), schema);
+  }
+
   async function answer<T>(got: HttpResult, schema: z.ZodType<T>): Promise<Result<T, ArticleCode>> {
     if (got.ok) {
       try {
@@ -111,12 +120,13 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
      * OP4 (D40): the page's visible text, to the backend only. It segments it and builds the paper graph from it;
      * the answer carries sizes, never text.
      */
-    async text(doi: string, page: PageText, runId: RunId): Promise<Result<TextSummary, ArticleCode>> {
-      const token = await storedToken();
-      if (token === null) return err('UNPAIRED');
-      const headers = { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId, 'Content-Type': 'application/json' };
-      return answer(await http.post(`${BASE}/api/v1/text`, JSON.stringify({ doi, ...page }), { timeoutMs: 30_000, retry: false, headers }), TextSummarySchema);
-    },
+    text: (doi: string, page: PageText, runId: RunId): Promise<Result<TextSummary, ArticleCode>> =>
+      postPage('/api/v1/text', doi, page, runId, TextSummarySchema),
+    /**
+     * OP5 (P0 stub) → OP5V: the same visible text, to the backend only; it answers the validated, stored Summary.
+     */
+    summary: (doi: string, page: PageText, runId: RunId): Promise<Result<Summary, ArticleCode>> =>
+      postPage('/api/v1/summary', doi, page, runId, SummarySchema),
     /** Where things stand now. Called when the panel opens and when the student asks to retry. */
     async check(runId: RunId): Promise<BackendResult> {
       const up = await reachable();

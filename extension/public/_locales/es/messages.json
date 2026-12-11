@@ -113,5 +113,17 @@
   "cribaSection_results": { "message":"resultados" },
   "cribaSection_discussion": { "message":"discusión" },
   "cribaSection_conclusions": { "message":"conclusiones" },
-  "cribaFromPaper": { "message":"Del artículo, $SECTION$","placeholders":{"SECTION":{"content":"$1"}} }
+  "cribaFromPaper": { "message":"Del artículo, $SECTION$","placeholders":{"SECTION":{"content":"$1"}} },
+  "summaryTitle": { "message":"Resumen" },
+  "summaryRun": { "message":"Resumir" },
+  "summaryRunning": { "message":"Resumiendo…" },
+  "summaryUnavailable": { "message":"No se pudo resumir. Revisa la conexión con BioVidGen e inténtalo de nuevo." },
+  "summaryNotThisPage": { "message":"Solo se resume el artículo abierto en esta pestaña." },
+  "summarySlot_methodology": { "message":"Metodología" },
+  "summarySlot_results": { "message":"Resultados" },
+  "summarySlot_conclusions": { "message":"Conclusiones" },
+  "summaryStatus_verified": { "message":"Citas verificadas en el texto" },
+  "summaryStatus_no_verificado": { "message":"No verificado" },
+  "summaryStatus_abstract_only": { "message":"Solo del resumen del artículo" },
+  "summaryStatus_failed": { "message":"No disponible" }
 }

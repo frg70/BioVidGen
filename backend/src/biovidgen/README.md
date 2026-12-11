@@ -31,6 +31,7 @@ The domain logic is in the two subpackages.
   | `POST /api/v1/graph` (body `ArticleText`) | needed | `graph.BuildSummary` | `400 BAD_DOI`, `422 BAD_BODY` |
   | `GET /api/v1/criba?doi=&q=&arg=` | needed | `graph.CribaAnswer` (builds from the OpenAlex abstract when the paper is new) | `400 BAD_DOI`, `400 BAD_QUESTION`, `404 NOT_FOUND`, `502`, `503` |
   | `POST /api/v1/text` (body `text.TextBlocks`) | needed | `text.TextSummary`: sizes only, never text (OP4, D40) | `400 BAD_DOI`, `413 BODY_TOO_LARGE`, `422 BAD_BODY` |
+  | `POST /api/v1/summary` (body `text.TextBlocks`) | needed | `summary.Summary`, validated and stored by OP5V (OP5 P0 stub: `[pendiente]` + first sentence as quote; no model call) | `400 BAD_DOI`, `413 BODY_TOO_LARGE`, `422 BAD_BODY` or `ALL_SECTIONS_FAILED` |
 
   `DOI` is the regular expression that accepts a normalised DOI.
 - `config.py`

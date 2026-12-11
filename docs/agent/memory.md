@@ -86,7 +86,13 @@ Update this file at the end of every working session, in the same PR as the work
     - publisher pages: usable 76% of all pages (95% of those that loaded), boundaries 93%;
     - PMC: usable 96%, boundaries 97%;
     - both pass. MDPI answered HTTP 403 to every headless load, so it is untested.
-- [ ] **Next:** OP5 stub → OP13 Export.
+- [x] **OP5 P0 stub** on `feat/op4-acquire-text` (2026-12-10):
+  - backend `summary/stub.py`: drafts with `[pendiente]` and the first sentence OP5V accepts as the quote; conclusions fall back to discussion; a missing section is `notReported`;
+  - `POST /api/v1/summary` (page blocks → segment → stub → OP5V `validate_and_store`): the text is not kept;
+  - panel: a **Resumir** button shows each slot's status and verbatim quotes, only for the detected page, never for a typed DOI;
+  - 5 backend tests (OP5-UNIT-01, -09), skeleton e2e green;
+  - owner saw the live panel on 2026-12-10 and said the UI is poor: no design, the graph has no visual view, no question box. The owner chose to keep the plan order (VW1 after OP13, VW5, VW3). The spec has no Mapa (graph) view: add it to VW1's design.
+- [ ] **Next:** OP13 Export.
 - [ ] VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel skeleton.
 - [ ] **P0 exit:**
   - one paper flows from detection to export on 3 publishers;

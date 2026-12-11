@@ -9,6 +9,7 @@ import type { Result } from '../../src/core/result';
 import type { PanelState } from '../../src/detect/panel-tracker';
 import { statusView, type StatusLine } from '../../src/scholarly/status-text';
 import { Criba, type Ask } from './criba';
+import { Summary, type Summarise } from './summary';
 
 /** VW1 header. Page strings render as text, never as HTML (rule 3). */
 function Field({ label, value }: { label: string; value: string }) {
@@ -32,6 +33,7 @@ interface Actions {
   lookup?: Lookup | null;
   check?: Check | null;
   ask?: Ask | null;
+  summarise?: Summarise | null;
 }
 
 const AUTHORS_SHOWN = 10;
@@ -200,7 +202,7 @@ function ManualDoi({ onEnterDoi, focusOnMount }: { onEnterDoi: Actions['onEnterD
   );
 }
 
-function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, focusForm }: { page: PageContext; focusForm: boolean } & Actions) {
+function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, summarise, focusForm }: { page: PageContext; focusForm: boolean } & Actions) {
   // A DOI found only in page text is not certain: the student confirms it, the tool does not guess (OP1 plan §9).
   const options = page.doiSource === 'regex' && page.doi ? [page.doi] : page.candidates;
   const [picked, setPicked] = useState<string | null>(null);
@@ -227,6 +229,7 @@ function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, focusFo
       </dl>
       {doi && check ? <StatusChip doi={doi} check={check} /> : null}
       {doi && lookup ? <ArticleMeta doi={doi} lookup={lookup} showTitle={!page.title} /> : null}
+      {doi && summarise && !manual ? <Summary key={doi} doi={doi} summarise={summarise} /> : null}
       {doi && ask ? <Criba key={doi} doi={doi} ask={ask} /> : null}
       {manual ? (
         <p>
@@ -263,14 +266,14 @@ function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, focusFo
 }
 
 /** Everything in here is local to one page: PaperView remounts it when the student navigates. */
-function PageBody({ state, onEnterDoi, onClearDoi, lookup, check, ask }: { state: PanelState } & Actions) {
+function PageBody({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise }: { state: PanelState } & Actions) {
   const { page } = state;
   const [cleared, setCleared] = useState(false);
   const clear = () => {
     setCleared(true); // focus goes back to the field
     onClearDoi();
   };
-  if (page?.kind === 'article') return <ArticlePage key={page.url} page={page} onEnterDoi={onEnterDoi} onClearDoi={clear} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} focusForm={cleared} />;
+  if (page?.kind === 'article') return <ArticlePage key={page.url} page={page} onEnterDoi={onEnterDoi} onClearDoi={clear} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} summarise={summarise ?? null} focusForm={cleared} />;
   if (page?.kind === 'result_list') return <p>{t('panelList', String(page.resultIds.length))}</p>;
   return (
     <>
@@ -280,11 +283,11 @@ function PageBody({ state, onEnterDoi, onClearDoi, lookup, check, ask }: { state
   );
 }
 
-export function PaperView({ state, onEnterDoi, onClearDoi, lookup, check, ask, children }: { state: PanelState; children?: ComponentChildren } & Actions) {
+export function PaperView({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise, children }: { state: PanelState; children?: ComponentChildren } & Actions) {
   return (
     <main>
       <h1>{t('panelTitle')}</h1>
-      <PageBody key={state.navigation} state={state} onEnterDoi={onEnterDoi} onClearDoi={onClearDoi} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} />
+      <PageBody key={state.navigation} state={state} onEnterDoi={onEnterDoi} onClearDoi={onClearDoi} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} summarise={summarise ?? null} />
       {children}
     </main>
   );
