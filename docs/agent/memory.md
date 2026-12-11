@@ -125,6 +125,7 @@ Update this file at the end of every working session, in the same PR as the work
 
 Human track, in parallel. It is on the critical path through ADR-0008.
 - [ ] OP11 guideline v1 + batch 1 of 10 concierge summaries (QFB lead, physician).
+  - Drafts by Claude for approval (2026-12-11), outside the repo in `Documents/BioVidGen/human-track-drafts/`: `op11-guideline-v1.md`, `op11-batch1/` (10 summaries, 28/30 slots pass OP5V, 2 notReported), `gold-v0/` (55 + 4 unanswerable KGQ questions with verbatim support), `adr0008-blind-test-protocol.md` (24 students × 10 papers = 240 judgments; 153 without clustering, ~222 with ICC 0.05). None counts until the QFB lead and physician approve.
 - [ ] H-N1: 10 Mom-Test interviews.
 - [ ] H-C1: demos for 5–8 instructors.
 - [ ] Plan the next batch of units: SVC7, OP11, VW6, VW2 (P1) before P0 ends.
