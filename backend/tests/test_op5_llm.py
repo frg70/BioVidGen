@@ -340,3 +340,16 @@ def test_op5_obs_02_counts_tell_cut_from_empty() -> None:
     cut = Answer(200, "application/json", json.dumps(body).encode(), None)
     _, counts = settle(Provider(cut))
     assert counts["tokens"] == 4096 and counts["cut"] == 1 and counts["empty"] == 1 and counts["sections_ok"] == 3
+
+
+def test_op5_con_01_recorded_provider_answer_still_parses() -> None:
+    """OP5-CON-01 a live NVIDIA answer (2026-12-10, CC-BY PLOS ONE abstract, reasoning text removed) still parses into
+    a draft whose quotes are in the section, and its usage still counts; run weekly against API drift."""
+    rec = json.loads((Path(__file__).parent / "fixtures" / "op5" / "nvidia-chat.json").read_text("utf-8"))
+    assert rec["licence"].startswith("https://creativecommons.org/licenses/by/")
+    stats = {"tokens": 0, "cut": 0}
+    answer = Answer(rec["status"], "application/json", json.dumps(rec["reply"]).encode(), None)
+    draft, _, error = llm._parse(answer, "results", "full", stats)
+    assert error is None and draft is not None and draft["summaryEs"] and draft["evidence"]
+    assert all(q["quote"] in rec["sectionText"] for q in draft["evidence"])
+    assert stats["tokens"] > 0 and stats["cut"] == 0

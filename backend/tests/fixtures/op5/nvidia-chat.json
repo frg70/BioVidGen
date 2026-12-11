@@ -1,0 +1,40 @@
+{
+  "provider": "nvidia",
+  "recorded": "2026-12-10",
+  "doi": "10.1371/journal.pone.0311771",
+  "licence": "https://creativecommons.org/licenses/by/4.0/This is an open access article distributed under the terms of the Creative Commons Attribution License, which permits unrestricted use, distribution, and re",
+  "section": "results",
+  "sectionText": "Totally, 13,291 women were included, of whom 5,921 (44.55%) had stress UI, 4276 (32.17%) had urgency UI and 2570 (19.34%) had mixed UI. After adjusted all covariates, high aMED score was associated with the lower odds of urgency (OR = 0.86, 95%CI: 0.75–0.98) and mixed UI (OR = 0.84, 95%CI: 0.70–0.99), especially in female, aged 45–60 years old, NLR ≥1.68 and had smoking history. No relationship was found between the aMED and stress UI (P >0.05).",
+  "status": 200,
+  "reply": {
+    "id": "chatcmpl-cbf96cc8-9628-4739-9673-3af161713e2d",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "content": "{\"summaryEs\": \"(Texto del modelo omitido: los términos de prueba de NVIDIA, §4.2, no permiten distribuir contenido generado.)\", \"evidence\": [{\"quote\": \"Totally, 13,291 women were included, of whom 5,921 (44.55%) had stress UI, 4276 (32.17%) had urgency UI and 2570 (19.34%) had mixed UI.\", \"section\": \"results\"}, {\"quote\": \"After adjusted all covariates, high aMED score was associated with the lower odds of urgency (OR = 0.86, 95%CI: 0.75–0.98) and mixed UI (OR = 0.84, 95%CI: 0.70–0.99), especially in female, aged 45–60 years old, NLR ≥1.68 and had smoking history.\", \"section\": \"results\"}, {\"quote\": \"No relationship was found between the aMED and stress UI (P >0.05).\", \"section\": \"results\"}], \"notReported\": false}",
+          "refusal": null,
+          "role": "assistant",
+          "reasoning_content": "(removed: reasoning text, not used)"
+        },
+        "finish_reason": "stop",
+        "logprobs": null
+      }
+    ],
+    "created": 1796968826,
+    "model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+    "object": "chat.completion",
+    "usage": {
+      "prompt_tokens": 498,
+      "completion_tokens": 2635,
+      "total_tokens": 3133,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 2214
+      }
+    }
+  },
+  "note": "Envelope and quotes as answered live; summaryEs and reasoning text replaced (NVIDIA API Trial Terms §4.2). Quotes are the paper's own CC-BY text."
+}

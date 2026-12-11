@@ -34,7 +34,7 @@
 - 2026-12-10, NVIDIA, three P0 exit papers, switch on: 3/3 to export; 60–86 s of model time each; OP5V verified 3/9 slots (all conclusions). Held back: summary numbers no quote carries (6 slots), quotes over 400 characters (2), one quote not in the text. The first run that evening had 3 empty slots; the second none. Raising the share is a prompt change (OP5-HUM-01, QFB review) measured on the gold set, not a looser OP5V (rule 5).
 
 ## Not done
-- Live run against OpenRouter: needs an OpenRouter key (none in the repo, rule 9). Recorded-fixture contract test (OP5-CON-01) after that run. The gold-set evaluation (VAL-*, ADR-0008) needs the human track.
+- Live run against OpenRouter: needs an OpenRouter key (none in the repo, rule 9); then record its answer next to the NVIDIA one for OP5-CON-01. The gold-set evaluation (VAL-*, ADR-0008) needs the human track.
 
 ## Built-in protections (per backend process; a restart clears them)
 - Draft cache: the same paper, slot, section text and pipeline make no second call (OP5-UNIT-14), up to 256 drafts.
