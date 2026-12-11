@@ -43,8 +43,9 @@ const KeySetSchema = z.object({ keySet: z.boolean() });
 export type ProviderInfo = z.infer<typeof ProviderSchema>;
 export type KeyCode = ArticleCode | 'BAD_KEY' | 'KEYCHAIN_UNAVAILABLE';
 
-/** D44: three sections, one model call each, with retries and one fallback model, can take minutes on free tiers. */
-const SUMMARY_TIMEOUT_MS = 300_000;
+/** D44: three sections, one model call each, with retries and one fallback model, can take minutes on free tiers.
+ * Measured 140–306 s with prompt v2 on NVIDIA (2026-12-11); at 300 s the panel gave up on a summary the backend then finished. */
+const SUMMARY_TIMEOUT_MS = 600_000;
 /** ADR-0008: the student's "AI summaries (experimental)" switch, in chrome.storage.local; absent means off. */
 export const AI_SUMMARIES_KEY = 'aiSummaries';
 

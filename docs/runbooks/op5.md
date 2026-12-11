@@ -30,7 +30,7 @@
 ## Diagnose
 - Log rows `OP5.llm` (sizes: calls, sections_ok, sections_failed, tokens, cut, empty) or `OP5.stub`, then `OP5V`. No text, quote or key is logged.
 - All slots "No disponible" with calls = 18: every call refused (quota, privacy setting, retired model). Check the key at openrouter.ai and the model list.
-- Slow: each call has a 60 s deadline; the panel waits up to 5 minutes.
+- Slow: each call has a 60 s deadline; the panel waits up to 10 minutes (5 until 2026-12-11, when a 306 s Frontiers summary finished after the panel had given up).
 
 ## Live runs
 - 2026-12-10, NVIDIA, three P0 exit papers, switch on: 3/3 to export; 60–86 s of model time each; OP5V verified 3/9 slots (all conclusions). Held back: summary numbers no quote carries (6 slots), quotes over 400 characters (2), one quote not in the text. The first run that evening had 3 empty slots; the second none. Raising the share is a prompt change (OP5-HUM-01, QFB review) measured on the gold set, not a looser OP5V (rule 5).
