@@ -677,6 +677,7 @@ The evidence pack, the prompt wrapper, the answer checker, the one provider call
 | OP5-UNIT-27 | UNIT | call 1 source and bounds | introduction when there is no abstract; no call with neither; at most 10 topics; long, empty or rating topics dropped; a rating main topic dropped (rule 10) | PR |
 | OP5-UNIT-28 | UNIT | call 1 failures | non-schema answer or refused call gives no intro and no repair; the summary goes on; a good answer is cached | PR |
 | OP5-UNIT-29 | INT+E2E | main topic and prerequisites shown | with AI on the Summary carries both, prerequisites labelled `background_knowledge`; the stub has none; `OP5.intro` logs counts only; the panel renders them as text under the background label | PR |
+| OP5-UNIT-30 | UNIT | panel wait for Resumir | the client keeps waiting for an AI summary past 300 s (a live Frontiers summary took 306 s, 2026-12-11) and gives up at 600 s | PR |
 | OP5-SEC-13 | SEC | dev key from the environment (D47) | `<PROVIDER>_API_KEY` in the backend's environment counts as a key for a dev run; never answered | PR |
 | OP5-CFG-02 | CFG | provider setting (D47) | `BIOVIDGEN_LLM_PROVIDER` names a known provider or the backend refuses to start | PR |
 | OP5-OBS-02 | OBS | cut and empty answers | the OP5.llm row counts completion tokens, answers cut by length and empty answers; sizes only | PR |

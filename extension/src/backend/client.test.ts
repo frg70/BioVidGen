@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import PLOS from '../../fixtures/backend/resolved-plos.json';
 import SPM from '../../fixtures/backend/resolved-spm.json';
 import CHECKS from '../../fixtures/backend/status-checks.json';
@@ -35,7 +35,7 @@ type Call = { url: string; init: RequestInit };
 
 /** Answers like the real backend: refuses a CORS fetch when `origin` is off, and checks the token. */
 function setup(
-  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response; cribaBody?: () => Response; textBody?: () => Response; keyBody?: () => Response; pairBody?: () => Response } = {},
+  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response; cribaBody?: () => Response; textBody?: () => Response; keyBody?: () => Response; pairBody?: () => Response; hangSummary?: boolean } = {},
 ) {
   const calls: Call[] = [];
   const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -46,6 +46,10 @@ function setup(
     if (init.mode === 'no-cors') return Response.error();
     if (opts.originRefused) throw new TypeError('Failed to fetch');
     if (url === HEALTH) return opts.healthBody?.() ?? json({ ok: true, version: '0.1.0' });
+    if (opts.hangSummary && url.startsWith('http://127.0.0.1:8765/api/v1/summary')) {
+      // A summary the backend is still writing: answers only when the client gives up.
+      return new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+    }
     if (url === 'http://127.0.0.1:8765/api/v1/pair') return opts.pairBody?.() ?? json({ error: 'PAIRING_MANUAL' }, 403);
     const token = new Headers(init.headers).get('X-BVG-Token');
     if (token !== (opts.validToken ?? TOKEN)) return json({ error: 'UNAUTHORIZED' }, 401);
@@ -301,6 +305,22 @@ describe('backend client: criba (KG1)', () => {
     await client.summary('10.1/a', page, newRunId());
     await client.summary('10.1/a', page, newRunId(), true);
     expect(calls.map((c) => c.url)).toEqual(['http://127.0.0.1:8765/api/v1/summary', 'http://127.0.0.1:8765/api/v1/summary?ai=1']);
+  });
+
+  it('OP5-UNIT-30 summary() waits past 300 s for a slow AI summary and gives up at 600 s', async () => {
+    vi.useFakeTimers();
+    try {
+      const { client } = setup({ stored: TOKEN, hangSummary: true });
+      const page = { blocks: [{ text: 'Methods', heading: 1 }], lang: 'en', url: 'https://www.frontiersin.org/x' } as unknown as Parameters<typeof client.summary>[1];
+      let done: unknown;
+      void client.summary('10.1/a', page, newRunId(), true).then((r) => (done = r));
+      await vi.advanceTimersByTimeAsync(306_000); // the live Frontiers summary, 2026-12-11
+      expect(done).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(294_001);
+      expect(done).toMatchObject({ ok: false });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('KGQ-UNIT-08 askFree() posts the typed question in the body, never in the URL, with ai=1 (ADR-0013, ADR-0008)', async () => {
