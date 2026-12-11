@@ -1,6 +1,7 @@
-"""KG1 sections (ADR-0015 increment 1, the skeleton): the owner's fields as graph sections. A paper links to its main
-topic, prerequisites, methodology, results and conclusions sections; each section contains the paper's verified
-sentences (KG1 facts and OP5V quotes); authors, keywords and status hang off the paper. No LLM in this step."""
+"""KG1 sections (ADR-0015 increment 1): the owner's fields as graph sections. A paper links to its main topic,
+prerequisites, methodology, results and conclusions sections; each section contains the paper's verified sentences
+(KG1 facts and OP5V quotes); authors, keywords and status hang off the paper. The owner decided (ADR-0015 question 3,
+2026-12-11) that the structure requires AI: it exists only while the paper's latest summary came from a model."""
 
 import json
 from pathlib import Path
@@ -13,6 +14,7 @@ from biovidgen.graph.build import GraphBuilder
 from biovidgen.log import new_run_id
 from biovidgen.scholarly.resolve import _put
 from biovidgen.summary import stub
+from biovidgen.summary.contracts import ProviderMeta
 from biovidgen.summary.validate import validate_and_store
 
 from .test_kg1 import DOI, SECTIONS, OpenAlex, article, stored_text
@@ -45,17 +47,36 @@ def sec(name: str) -> str:
     return f"section:{DOI}:{name}"
 
 
-def summarise(db: Path, intro: dict | None = INTRO) -> None:
+def summarise(db: Path, intro: dict | None = INTRO, model: bool = True) -> None:
+    """Stores a summary as OP5 would: from a model (`model`), or from the stub when AI is off."""
     text = article()
     drafts = {**stub.drafts(text), **({"intro": intro} if intro else {})}
-    assert not isinstance(validate_and_store(db, new_run_id(), DOI, drafts, text, stub.meta(text)), str)
+    meta = stub.meta(text)
+    if model:
+        meta = ProviderMeta(provider="nvidia", modelId="m", promptHash="h", pipelineVersion=meta.pipelineVersion)
+    assert not isinstance(validate_and_store(db, new_run_id(), DOI, drafts, text, meta), str)
 
 
-def test_kg1_unit_18_sections_without_a_summary(db: Path) -> None:
-    """KG1-UNIT-18 every built paper gets its sections from KG1's own sentences, with no LLM: design and methods in
-    methodology, contribution and limitation in conclusions, aim and gap in main topic, abbreviations the paper never
-    defines in prerequisites. Each contained sentence is verbatim at its offsets."""
-    GraphBuilder(db, fetch=OpenAlex()).build(article(), new_run_id())
+LINKS = ("HAS_SECTION", "CONTAINS", "NEEDS", "BY", "TAGGED", "HAS_STATUS")
+
+
+def test_kg1_unit_18_structure_requires_ai(db: Path) -> None:
+    """KG1-UNIT-18 (ADR-0015 question 3, owner 2026-12-11: the structure requires AI) with no summary, or a summary
+    from the stub, a built paper has no structure: no sections, authors, keywords or status, and no section nodes;
+    KG1's own sentences stay. Once a model summary exists, the sections also hold KG1's sentences: design and methods
+    in methodology, contribution and limitation in conclusions, aim and gap in main topic. A later stub summary
+    takes the structure away again. Each contained sentence is verbatim at its offsets."""
+    _put(db, article_of(PLOS, DOI))
+    builder = GraphBuilder(db, fetch=OpenAlex())
+    builder.build(article(), new_run_id())
+    assert not [e for e in edges(db) if e[1] in LINKS] and edges(db, "FACT")
+    summarise(db, model=False)
+    builder.link(DOI, new_run_id())
+    builder.build(article(), new_run_id())
+    assert not [e for e in edges(db) if e[1] in LINKS] and node(db, sec("methodology")) is None
+    summarise(db)
+    builder.build(article(), new_run_id())
+    assert edges(db, "BY")
     has = {d for s, _, d, _ in edges(db, "HAS_SECTION")}
     assert {sec("methodology"), sec("conclusions"), sec("main_topic")} <= has
     contains = edges(db, "CONTAINS")
@@ -67,6 +88,9 @@ def test_kg1_unit_18_sections_without_a_summary(db: Path) -> None:
         q = b["quote"]
         assert q["text"] in SECTIONS[q["section"]]
     assert node(db, sec("methodology"))[0] == "section"  # type: ignore[index]
+    summarise(db, model=False)
+    builder.link(DOI, new_run_id())
+    assert not [e for e in edges(db) if e[1] in LINKS] and node(db, sec("methodology")) is None
 
 
 def test_kg1_unit_19_sections_from_the_summary(db: Path) -> None:
@@ -91,8 +115,8 @@ def test_kg1_unit_19_sections_from_the_summary(db: Path) -> None:
 
 
 def test_kg1_unit_20_authors_keywords_status(db: Path) -> None:
-    """KG1-UNIT-20 the paper links to its authors and keywords (OP3 cache) and to its latest status (OP12), as shared
-    author and keyword nodes and one status node per paper."""
+    """KG1-UNIT-20 with a model summary, the paper links to its authors and keywords (OP3 cache) and to its latest
+    status (OP12), as shared author and keyword nodes and one status node per paper."""
     _put(db, article_of(PLOS, DOI))
     check = decided(oa(True, doi=DOI), cr(doi=DOI), DOI).check
     with connect(db) as c:
@@ -100,6 +124,7 @@ def test_kg1_unit_20_authors_keywords_status(db: Path) -> None:
             "INSERT INTO status_checks (doi, checked_at, body) VALUES (?, ?, ?)",
             (DOI, check.checkedAt, check.model_dump_json()),
         )
+    summarise(db)
     GraphBuilder(db, fetch=OpenAlex()).build(article(), new_run_id())
     assert len(edges(db, "BY")) == len(article_of(PLOS, DOI).authors) > 0
     assert len(edges(db, "TAGGED")) == len(article_of(PLOS, DOI).keywords) > 0
@@ -134,29 +159,42 @@ def test_kg1_unit_21_pack_reads_sections(db: Path) -> None:
 
 
 def test_kg1_unit_22_resumir_links_sections(settings, token) -> None:
-    """KG1-UNIT-22 Resumir on a built paper refreshes its sections from the new summary (one KG1.link log row, sizes
-    only); on a paper not built yet it builds nothing."""
+    """KG1-UNIT-22 Resumir with AI on a built paper refreshes its sections from the new summary (one KG1.link log row,
+    sizes only); on a paper not built yet it builds nothing; Resumir without AI (the stub) leaves no sections."""
     from fastapi.testclient import TestClient
 
     from biovidgen.app import create_app
+    from biovidgen.keys import KeyStore
     from biovidgen.log import recent
 
     from .conftest import BASE, EXT_ORIGIN
     from .test_op4 import DOI as PAGE_DOI
     from .test_op4 import PAPER, blocks
+    from .test_op5_llm import KEY, FakeKeyring, Provider
 
-    client = TestClient(create_app(settings, fetch=OpenAlex()), base_url=BASE)
+    ring = FakeKeyring()
+    ring.set_password("BioVidGen", "openrouter", KEY)
+    app = create_app(settings, fetch=OpenAlex(), keys=KeyStore(ring), llm_post=Provider())
+    client = TestClient(app, base_url=BASE)
     h = {"Origin": EXT_ORIGIN, "X-BVG-Token": token}
     body = blocks(*PAPER).model_dump()
-    assert client.post("/api/v1/summary", json=body, headers=h).status_code == 200
+
+    def results() -> dict | None:
+        with connect(settings.db_path) as c:
+            got = c.execute("SELECT body FROM kg_nodes WHERE id = ?", (f"section:{PAGE_DOI}:results",)).fetchone()
+        return json.loads(got[0]) if got else None
+
+    assert client.post("/api/v1/summary?ai=1", json=body, headers=h).status_code == 200
     assert not [e for e in recent(settings.db_path, 50) if e.op == "KG1.link"]  # not built: nothing to link
     assert client.post("/api/v1/text", json=body, headers=h).status_code == 200  # builds the graph
-    assert client.post("/api/v1/summary", json=body, headers=h).status_code == 200
+    assert client.post("/api/v1/summary?ai=1", json=body, headers=h).status_code == 200
     rows = [e for e in recent(settings.db_path, 50) if e.op == "KG1.link"]
     assert rows and rows[0].sizes and rows[0].sizes["sections"] >= 3
-    with connect(settings.db_path) as c:
-        got = c.execute("SELECT body FROM kg_nodes WHERE id = ?", (f"section:{PAGE_DOI}:results",)).fetchone()
-    assert got and json.loads(got[0])["status"] in ("verified", "no_verificado")
+    got = results()
+    assert got and got["status"] in ("verified", "no_verificado")
+    assert client.post("/api/v1/summary", json=body, headers=h).status_code == 200  # AI off: the stub
+    rows = [e for e in recent(settings.db_path, 50) if e.op == "KG1.link"]
+    assert rows[0].sizes == {"sections": 0, "edges": 0} and results() is None
 
 
 def test_kg1_unit_23_sections_question(db: Path) -> None:

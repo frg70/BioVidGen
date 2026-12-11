@@ -1,6 +1,6 @@
 # ADR-0015: The paper knowledge structure: field sections, linked claims, prerequisites
 
-Status: **Proposed** (2026-12-11). **Increment 1 (skeleton, with a Mapa view of the sections) and increment 2 (OP5 call 1) built 2026-12-11**: both hold under every answer to the open questions (the owner's words already require sections). Prerequisite background sections, claim links and the graph walk for KGQ wait for the answers. Drafted after the owner said the structure they asked for was never built:
+Status: **Accepted in part** (owner, 2026-12-11: questions 1, 3 and 4 decided; question 2 sent back for a better strategy, proposed below). Was Proposed (2026-12-11). **Increment 1 (skeleton, with a Mapa view of the sections) and increment 2 (OP5 call 1) built 2026-12-11**: both hold under every answer to the open questions (the owner's words already require sections). Prerequisite background sections, claim links and the graph walk for KGQ wait for the answers. Drafted after the owner said the structure they asked for was never built:
 
 > "the structure I gave you implies more than simple RAG it creates a graph with different linkage and the previous requirements section makes it obbligatory to add sections and that the LLM (for QA and retrieving) are just tools that work on top but apparently the structure was never built"
 
@@ -80,6 +80,8 @@ flowchart LR
 
 ## Recommendation (draft)
 
+> Superseded for the structure: the owner chose **B** (question 3, 2026-12-11). The structure requires AI; the rule-based KG1 graph stays for AI off.
+
 **A.** It is the only option that keeps working with AI off, which ADR-0008 makes the default, while still allowing the full structure when AI is on.
 - Its deterministic half reuses stores that already exist (OP3, OP12, OP5V summaries, KG1). Only `graph/build.py` gains writes (rule 4).
 - **What would change this:**
@@ -122,7 +124,43 @@ Bad:
    - the pack is built by walking the graph;
    - measured on the gold set after the QFB lead and physician approve it, against today's 87.3% recall.
 
-## Open questions for the owner
+## Owner's answers (2026-12-11)
+
+1. **Yes:** each prerequisite concept gets its own background section.
+2. **Not decided.** The owner: "This is not an easy one cause you need to understand the knowledge underneath, need a better strategy." Proposal below.
+3. **B for the structure: it requires AI.** Built the same day: the section structure (sections, contained sentences, concepts, authors, keywords, status) exists only while the paper's latest summary came from a model; a stub summary or none leaves the KG1 star only, and the Mapa says the AI builds the structure (KG1-UNIT-18, -22, VW1 e2e). The rule-based KG1 graph and the 16 fixed questions still work with AI off (ADR-0008 default unchanged).
+4. **Internal only:** AI-proposed links between claims are used for question answering and never shown to students.
+
+## Question 2: a strategy for background sections (proposed 2026-12-11)
+
+The problem the owner names: a background section must rest on an understanding of the knowledge under the concept, not on text the model makes up from a name. Three things follow:
+- **anchor** each concept to an authority, so "HbA1c" means one known thing;
+- **the knowledge underneath** comes from that authority's hierarchy (what the concept sits under), not from the model;
+- **every sentence** of the explanation is traceable to a source, as summaries already are (OP5V).
+
+What was checked (2026-12-11, web):
+- OpenAlex topic `description` is AI-generated, and topics are research areas, not concepts: not an authority.
+- OpenStax textbooks: their pages forbid ingestion into LLMs or generative AI offerings without permission, and some titles are CC BY-NC-SA. Not usable as model input.
+- **DeCS** (BIREME/PAHO/WHO): Spanish, Portuguese and English health-science descriptors, about 735,000 terms (2025 edition), with scope notes and a tree hierarchy. Free under a licence agreement (individual or institutional), as an XML download or an API; it may be incorporated in a product with credit to PAHO/BIREME and the edition named; not sold or offered separately.
+- **MeSH** (NLM): the English base of DeCS. Free after registration; credit NLM and name the version.
+
+| Option | How it works | Upside | Cost | What gets hard |
+|---|---|---|---|---|
+| A. LLM from the concept name | One call per concept, labelled | Simple | Nothing checks it: the owner's objection | Wrong background looks as trustworthy as right |
+| B. OpenAlex topic description | Lookup by ID | No new source | AI text, research-area level | Most prerequisites have no topic |
+| C. Open textbooks | Retrieve passages | Teaching level | OpenStax forbids LLM ingestion; licences vary; mostly English | Licence per title |
+| **D. Anchor in DeCS, explain from verified sources** | 1) match the concept to a DeCS descriptor locally (Spanish and English entry terms); the model only picks among candidate descriptors, seeing names only; 2) walk the DeCS tree up to show what the concept sits under, as concept nodes (the knowledge underneath), until a level the QFB lead marks as assumed for the course; 3) the descriptor's Spanish scope note, verbatim, credited with the edition; 4) sentences that use the concept from the paper's cited works (OpenAlex abstracts, by ID) and from the student's own papers, verbatim; 5) only then, with AI on, a short Spanish explanation written from items 3–4 as one evidence pack, every claim quoting it, checked by OP5V, labelled background | Every statement has a source; the hierarchy is curated, not generated; Spanish, made for Latin American health sciences | A DeCS licence (owner applies); a local data file (size `[verify]`); a rule 7 sentence for the step-5 pack | Concepts with no descriptor stay "sin anclar", with no background |
+| E. The paper's references only | Cited abstracts | Follows the paper's lineage | Basics (p-value, HbA1c) are rarely in the references | Thin for exactly what students lack |
+
+**Recommendation: D.** It is the only option where the knowledge underneath comes from a curated structure and every sentence a student reads can be traced to a source.
+- If the DeCS licence is refused, fall back to MeSH (English scope notes; Spanish from the step-5 explanation only).
+- **Check before students** (with the gold-set reviewers): on 50 prerequisite concepts from the practice papers, the anchor is right for at least 90%, and the QFB lead or physician judges the background right and at the course's level for at least 80%.
+- **Owner decisions this needs:**
+  - apply for the DeCS licence (individual or institutional);
+  - where the data lives: shipped in the installer (no new host) or fetched from the DeCS API (a new host under rule 1);
+  - a rule 7 sentence for step 5: "or one background pack: a descriptor's scope note and quoted sentences about one concept".
+
+## Open questions for the owner (as first asked)
 
 1. Is the structure above what you meant? Does "prerequisites make it obligatory to add sections" mean each prerequisite concept gets its own explanatory section?
 2. Where should a background section come from?

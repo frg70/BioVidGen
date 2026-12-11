@@ -268,6 +268,9 @@ def _fold(text: str) -> str:
 
 
 def _sections(doi: str, facts: list[tuple[str, str, dict]], db: Path) -> tuple[list[Node], list[Edge]]:
+    summary = get_latest_summary(db, doi)
+    if summary is None or summary.provider == "stub":
+        return [], []  # ADR-0015 question 3 (owner, 2026-12-11): the structure requires AI
     paper = f"paper:{doi}"
     bodies: dict[str, dict] = {}
     nodes: list[Node] = []
@@ -281,19 +284,17 @@ def _sections(doi: str, facts: list[tuple[str, str, dict]], db: Path) -> tuple[l
         kind = body.get("kind") or FACT_KIND.get(rel)
         if "quote" in body and kind in SECTION_OF:
             edges.append((section(SECTION_OF[kind]), "CONTAINS", dst, {"kind": kind, "quote": body["quote"]}))
-    summary = get_latest_summary(db, doi)
-    if summary is not None:
-        for slot, s in summary.sections.items():
-            sid = section(slot, {"summaryEs": s.summaryEs, "status": s.status})
-            for i, e in enumerate(s.evidence):
-                quote = {"section": e.section, "start": e.start, "end": e.end, "text": e.quote}
-                edges.append((sid, "CONTAINS", f"claim:{doi}:{slot}:{i}", {"kind": "claim", "quote": quote}))
-        if summary.mainTopic:
-            section("main_topic", {"text": summary.mainTopic})
-        for t in summary.prerequisiteTopics:
-            cid = f"concept:{_fold(t.topic)}"
-            nodes.append((cid, "concept", t.topic, {}))
-            edges.append((section("prerequisites"), "NEEDS", cid, {"label": t.label}))
+    for slot, s in summary.sections.items():
+        sid = section(slot, {"summaryEs": s.summaryEs, "status": s.status})
+        for i, e in enumerate(s.evidence):
+            quote = {"section": e.section, "start": e.start, "end": e.end, "text": e.quote}
+            edges.append((sid, "CONTAINS", f"claim:{doi}:{slot}:{i}", {"kind": "claim", "quote": quote}))
+    if summary.mainTopic:
+        section("main_topic", {"text": summary.mainTopic})
+    for t in summary.prerequisiteTopics:
+        cid = f"concept:{_fold(t.topic)}"
+        nodes.append((cid, "concept", t.topic, {}))
+        edges.append((section("prerequisites"), "NEEDS", cid, {"label": t.label}))
     for name, body in bodies.items():
         nodes.append((f"section:{doi}:{name}", "section", name, body))
         edges.append((paper, "HAS_SECTION", f"section:{doi}:{name}", {}))

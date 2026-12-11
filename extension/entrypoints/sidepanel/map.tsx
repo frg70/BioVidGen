@@ -140,6 +140,11 @@ export function PaperMap({ doi, ask }: { doi: string; ask: Ask }) {
           {data.SECTIONS ? (
             <>
               <h4>{t('mapSections')}</h4>
+              {data.SECTIONS.items.length === 0 ? (
+                <p class="note" id="map-sections-ai">
+                  {t('mapSectionsNeedAi')}
+                </p>
+              ) : null}
               {SECTION_NAMES.map((name) => {
                 const sections = data.SECTIONS as CribaAnswer;
                 const answer = { ...sections, items: sections.items.filter((i) => i.key === name) };

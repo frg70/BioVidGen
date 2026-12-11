@@ -492,11 +492,11 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-UNIT-15 | UNIT | CONNECTIONS | two stored papers sharing a cited work and a method → both shares listed; a paper never connects to itself | PR |
 | KG1-UNIT-16 | UNIT | ABBREVIATION | defined → expansion + sentence; undefined → "no se define en el artículo" + first-use sentence, provenance background | PR |
 | KG1-UNIT-17 | UNIT | MENTIONS after a restart (D46) | with no text in memory, MENTIONS searches the stored sentences only | PR |
-| KG1-UNIT-18 | UNIT | sections without a summary (ADR-0015) | every built paper gets main topic, methodology and conclusions sections from KG1's facts (aim/gap, design/method/n, contribution/limitation; assumed abbreviations to prerequisites); each contained sentence verbatim | PR |
+| KG1-UNIT-18 | UNIT | structure requires AI (ADR-0015 Q3, owner 2026-12-11) | no summary or a stub summary: no sections, authors, keywords or status; with a model summary the sections also hold KG1's facts (aim/gap, design/method/n, contribution/limitation); a later stub summary removes the structure; each contained sentence verbatim | PR |
 | KG1-UNIT-19 | UNIT | sections from the summary | OP5V quotes join their section as `claim`; slot text and status on the section; main topic from OP5 call 1; prerequisites NEED shared concept nodes labelled background knowledge; a rebuild keeps them | PR |
-| KG1-UNIT-20 | UNIT | authors, keywords, status | BY author and TAGGED keyword (OP3 cache, shared nodes), HAS_STATUS to one status node (latest OP12 check) | PR |
+| KG1-UNIT-20 | UNIT | authors, keywords, status | with a model summary: BY author and TAGGED keyword (OP3 cache, shared nodes), HAS_STATUS to one status node (latest OP12 check) | PR |
 | KG1-UNIT-21 | UNIT | pack reads sections | a summary quote no KG1 rule found reaches the KGQ pack as a `claim` node | PR |
-| KG1-UNIT-22 | INT | Resumir links | Resumir on a built paper rewrites its sections (KG1.link row, sizes only); on an unbuilt paper builds nothing | PR |
+| KG1-UNIT-22 | INT | Resumir links | Resumir with AI on a built paper rewrites its sections (KG1.link row, sizes only); on an unbuilt paper builds nothing; Resumir without AI leaves no sections | PR |
 | KG1-UNIT-23 | UNIT | SECTIONS question | each section's sentences in section order, once per section, keyed by section, with quotes; prerequisite concepts as background items; the Mapa shows one group per section (VW1 e2e) | PR |
 | KG1-PROP-01 | PROP | offsets | for generated texts (astral characters included), every quote's UTF-16 offsets slice its section to the quote text | PR |
 | KG1-PROP-02 | PROP | no verdicts | no answer text outside quotes contains a verdict word (es, en) or "no retractado" / "not retracted" | PR |

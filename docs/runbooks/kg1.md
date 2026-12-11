@@ -79,6 +79,7 @@ Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py`, `
 - Check by hand: `sqlite3 <data dir>/biovidgen.sqlite3 "select count(*) from kg_nodes where body like '%"sections"%'"` answers 0.
 
 ## Sections (ADR-0015 increment 1, 2026-12-11)
+- **The structure requires AI** (owner, ADR-0015 question 3): `_sections` returns nothing unless the paper's latest summary has a model `provider` (not `stub`). With AI off the graph is the KG1 star only and the Mapa's sections block says the AI builds the structure (`mapSectionsNeedAi`). A stub Resumir after an AI one removes the structure: the graph follows the latest summary, as the panel does.
 - `GraphBuilder.link(doi, run_id)` rewrites one paper's section part in one transaction: `HAS_SECTION` paper → `section:{doi}:{main_topic|prerequisites|methodology|results|conclusions}`; `CONTAINS` section → sentence (KG1 facts by kind; OP5V quotes as `claim:{doi}:{slot}:{i}`), each edge with its quote; `NEEDS` prerequisites → shared `concept:{folded name}` (label `background_knowledge`); `BY` author, `TAGGED` keyword (OP3 cache), `HAS_STATUS` → `status:{doi}` (latest OP12 check).
 - Runs at the end of every build and after every stored summary (`POST /api/v1/summary`; log row `KG1.link`, sizes only). No LLM, no network.
 - `forget` deletes the paper's own nodes (paper, sections, status); shared concept, author and keyword nodes stay.

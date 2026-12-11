@@ -71,7 +71,38 @@ test('VW1 question box and Mapa: typed words reach the right graph question; the
   await expect(prereq).toContainText(HOSTILE); // text, not markup
   await expect(prereq).toContainText('Conocimiento previo, no del artículo');
   await expect(map.locator('#map-section-results')).toHaveCount(0);
+  await expect(map.locator('#map-sections-ai')).toHaveCount(0);
 
   const criba_ = egress.filter((r) => new URL(r.url).pathname === '/api/v1/criba').map((r) => new URL(r.url).searchParams.get('q'));
   expect(criba_.slice(1).sort()).toEqual(['ASSUMED', 'BUILDS_ON', 'CITED_BY', 'CONNECTIONS', 'CONTRIBUTION', 'FIELD', 'RELATED', 'SECTIONS']);
+});
+
+test('VW1 Mapa without AI: no section groups, and a note says the AI builds the structure (ADR-0015 question 3)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+  sites,
+  backend,
+}) => {
+  sites.set(URL_, `<!doctype html><html lang="en"><head><meta name="citation_doi" content="${DOI}"><meta name="citation_title" content="Adherence trial"></head><body><p>x</p></body></html>`);
+  backend.state = 'on';
+  backend.token = TOKEN;
+  for (const q of ['FIELD', 'BUILDS_ON', 'CITED_BY', 'RELATED', 'CONNECTIONS', 'CONTRIBUTION', 'ASSUMED', 'SECTIONS']) {
+    backend.cribas.set(`${DOI}|${q}`, { ...CRIBA.BUILDS_ON, question: q, doi: DOI, items: [] });
+  }
+  await serviceWorker.evaluate(async (token) => {
+    const chrome = (globalThis as unknown as { chrome: { storage: { local: { set(items: object): Promise<void> } } } }).chrome;
+    await chrome.storage.local.set({ backendToken: token });
+  }, TOKEN);
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panel.getByRole('status')).toHaveText('Conectado a BioVidGen en esta computadora.');
+  const paper = await context.newPage();
+  await paper.goto(URL_);
+  await paper.bringToFront();
+
+  const map = panel.getByRole('region', { name: 'Mapa del artículo' });
+  await map.getByRole('button', { name: 'Dibujar el mapa' }).click();
+  await expect(map.locator('#map-sections-ai')).toHaveText(/la arma la IA/);
+  await expect(map.locator('[id^="map-section-"]')).toHaveCount(0);
 });

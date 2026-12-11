@@ -211,6 +211,7 @@
   "mapAssumes": { "message":"Lo que supone que sabes" },
   "mapNone": { "message":"Nada encontrado." },
   "mapSections": { "message":"Secciones del artículo" },
+  "mapSectionsNeedAi": { "message":"La estructura por secciones la arma la IA: activa «Resúmenes con IA (experimental)» en Opciones y pulsa Resumir." },
   "mapSection_main_topic": { "message":"Tema principal" },
   "mapSection_prerequisites": { "message":"Conocimiento previo" },
   "mapSection_methodology": { "message":"Metodología" },

@@ -211,6 +211,7 @@
   "mapAssumes": { "message":"What it assumes you know" },
   "mapNone": { "message":"Nothing found." },
   "mapSections": { "message":"Sections of the paper" },
+  "mapSectionsNeedAi": { "message":"The AI builds the section structure: turn on “AI summaries (experimental)” in Options and press Resumir." },
   "mapSection_main_topic": { "message":"Main topic" },
   "mapSection_prerequisites": { "message":"Background knowledge" },
   "mapSection_methodology": { "message":"Methodology" },

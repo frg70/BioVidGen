@@ -590,8 +590,8 @@ def test_kg1_unit_09_stored_shape(db: Path) -> None:
             (d, json.loads(b)["kind"])
             for d, b in c.execute("SELECT dst, body FROM kg_edges WHERE rel = 'FACT' ORDER BY rowid")
         ]
-    assert kinds == {  # "section": ADR-0015 sections, built from KG1's own facts with no summary yet
-        "paper", "design", "method", "abbreviation", "topic", "subfield", "field", "domain", "work", "section"
+    assert kinds == {  # no "section": ADR-0015's structure requires a model summary (owner, 2026-12-11)
+        "paper", "design", "method", "abbreviation", "topic", "subfield", "field", "domain", "work"
     }  # fmt: skip
     body = json.loads(paper[1])
     assert (
