@@ -18,3 +18,8 @@ Build OP12 inside `scholarly` (SVC2) behind a `StatusChecker` function, at rough
 
 ## Revisit when
 S6 shows Citicious exposes a reusable, maintained library. Our retraction recall stays below 95% after two iterations while another tool does better on the same sample.
+
+## Spike results (P0)
+- **S3 passed** (2026-11-07): OpenAlex `is_retracted` recall 99.7% on 299 Retraction Watch retractions; 0 of 300 clean papers flagged; Crossref labels 100 of 100 expressions of concern; DOI patterns catch 34 of 34 bioRxiv preprints and 0 of 50 Cold Spring Harbor articles; both hosts p95 0.54 s.
+- OP12 was built in the backend on this basis (D38). KPI-04 on 234 preprints and 100 Cold Spring Harbor articles: recall 100%, no false flags (2026-12-05). Live check p50 0.52 s.
+- **S6 (Citicious) is not run.** The build-own decision rests on S3 and KPI-04, not on a comparison with Citicious.

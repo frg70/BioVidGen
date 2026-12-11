@@ -1,6 +1,6 @@
 # 0007 — Free-first, pluggable LLM provider strategy
 
-Status: Proposed, pending spikes S1, S2, S5 · Date: 2026-10-08 · Type 1-lite (affects prompt/output contract, not data)
+Status: Proposed, pending spikes S1, S5 (S2 passed 2026-11-05) · Date: 2026-10-08 · Type 1-lite (affects prompt/output contract, not data)
 
 ## Context
 Verified 2026-10-08 (see `docs/process-design/dependency-register.md`): Chrome's on-device Gemini Nano is $0 but needs ≥22 GB disk and >4 GB VRAM or 16 GB RAM + 4 cores; Ollama runtime is MIT but each model has its own licence; free API tiers (Gemini Flash/Flash-Lite, Groq, OpenRouter `:free`) have limits that vary by source (≈100–1,500 requests/day) and change without notice; free Gemini inputs may be used to improve Google products. Laya (Apache-2.0, 2026-09-18) is a decision/classification model with 512–1024 token context, zero-shot below majority baseline, so it is not a summarizer.
@@ -23,3 +23,7 @@ Verified 2026-10-08 (see `docs/process-design/dependency-register.md`): Chrome's
 
 ## Revisit when
 Spikes show no provider reaches the agreement gate on student hardware; a free tier disappears; model licences change.
+
+## Spike results (P0, 2026-12-10)
+- **S2 passed** (2026-11-05). Chromium 156 headless and Google Chrome 156 headed: the extension page and service worker reach `http://127.0.0.1` with no host permission and no prompt. A public page gets Chrome's local-network permission bubble. `OLLAMA_ORIGINS` was not tested.
+- **S1 (Gemini Nano) and S5 (free-tier quotas and `json_schema`) are not run.** Until they are, the default provider stays undecided, and OP5 runs as the P0 stub: deterministic drafts, no model call, quotes verified by OP5V. A live run on 3 publishers verified 9 of 9 stub quotes.

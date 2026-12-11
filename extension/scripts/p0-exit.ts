@@ -1,0 +1,105 @@
+/**
+ * P0 exit check (dev only, live network, real local backend): one paper per publisher flows from detection to export
+ * in the built extension. Needs `npm run build` and `uv run biovidgen` running with this build's extension id allowed
+ * (the id comes from the absolute path of `.output/chrome-mv3`). Pairs with the token file; never prints it.
+ *
+ *   npx tsx scripts/p0-exit.ts <dir outside the repo>
+ *
+ * Exports hold quotes from the papers: keep `<dir>` outside the repo.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+
+const PAPERS = [
+  { publisher: 'PLOS ONE', doi: '10.1371/journal.pone.0311771' },
+  { publisher: 'Frontiers', doi: '10.3389/fpubh.2024.1383743' },
+  { publisher: 'BMC', doi: '10.1186/s12889-024-20729-w' },
+];
+
+const dir = process.argv[2];
+if (!dir) throw new Error('usage: npx tsx scripts/p0-exit.ts <dir>');
+mkdirSync(dir, { recursive: true });
+const extension = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
+const dataDir = process.env.BIOVIDGEN_DATA_DIR ?? join(process.env.LOCALAPPDATA ?? '', 'BioVidGen');
+const token = readFileSync(join(dataDir, 'token'), 'ascii').trim();
+
+const context = await chromium.launchPersistentContext('', {
+  channel: 'chromium',
+  headless: true,
+  locale: 'es-MX',
+  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--lang=es'],
+});
+const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+const extensionId = new URL(worker.url()).host;
+await worker.evaluate(async (t) => {
+  const chrome = (globalThis as unknown as { chrome: { storage: { local: { set(items: object): Promise<void> } } } }).chrome;
+  await chrome.storage.local.set({ backendToken: t });
+}, token);
+
+const results: Record<string, unknown>[] = [];
+for (const p of PAPERS) {
+  const started = Date.now();
+  const row: Record<string, unknown> = { ...p };
+  const panel = await context.newPage();
+  try {
+    await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+    await panel.getByText('Conectado a BioVidGen en esta computadora.').waitFor({ timeout: 15_000 });
+    const page = await context.newPage();
+    await page.goto(`https://doi.org/${p.doi}`, { waitUntil: 'load', timeout: 60_000 });
+    row.finalUrl = page.url();
+    await page.bringToFront();
+
+    // detection → header
+    await panel.locator('#paper-title').waitFor({ timeout: 20_000 });
+    await panel.getByText(p.doi, { exact: true }).first().waitFor({ timeout: 20_000 });
+    await panel.locator('.paper dl:not(.ids)').first().waitFor({ timeout: 30_000 });
+    row.detected = true;
+    row.title = (await panel.locator('#paper-title').textContent())?.trim();
+    // status
+    await panel.locator('.status-band strong, .status-band p:not([aria-busy])').first().waitFor({ timeout: 30_000 });
+    row.status = (await panel.locator('.status-band').innerText()).replace(/\s+/g, ' ').trim();
+    // Resumir → sections (OP4 → OP5 stub → OP5V)
+    await panel.getByRole('button', { name: 'Resumir' }).click();
+    await panel.locator('article.slot').or(panel.getByText(/No se pudo resumir|Solo se resume/)).first().waitFor({ timeout: 90_000 });
+    const slots = (await panel.evaluate(
+      '[...document.querySelectorAll("article.slot")].map((el) => ({ slot: el.querySelector("h4")?.textContent, status: el.querySelector(".badge")?.textContent, quotes: el.querySelectorAll("blockquote").length }))',
+    )) as unknown[];
+    row.sections = slots;
+    // export
+    // Strings, not functions: tsx wraps named functions in a __name helper the page does not have.
+    await panel.evaluate('navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve(); }');
+    const exportButton = panel.getByRole('button', { name: 'Copiar hoja de lectura' });
+    await exportButton.waitFor({ timeout: 30_000 });
+    // The panel's CSP forbids waitForFunction (it evals); poll instead.
+    await until(async () => (await exportButton.count()) > 0 && (await exportButton.isEnabled()), 30_000);
+    await exportButton.click();
+    await until(async () => (await panel.evaluate('typeof window.copied')) === 'string', 15_000);
+    const sheet = (await panel.evaluate('window.copied')) as string;
+    const name = p.doi.replace(/[^\w.-]+/g, '_');
+    writeFileSync(join(dir, `${name}.md`), sheet);
+    row.export = { bytes: sheet.length, hasStatus: sheet.includes('## Estado de publicación'), quotes: (sheet.match(/^> (?!—)/gm) ?? []).length };
+    row.ok = true;
+    await page.close();
+  } catch (e) {
+    row.ok = false;
+    row.error = String(e).split('\n')[0];
+    await panel.screenshot({ path: join(dir, `${p.doi.replace(/[^\w.-]+/g, '_')}-fail.png`), fullPage: true }).catch(() => undefined);
+  }
+  row.seconds = Math.round((Date.now() - started) / 100) / 10;
+  results.push(row);
+  console.log(JSON.stringify(row));
+  await panel.close();
+}
+await context.close();
+writeFileSync(join(dir, 'p0-exit.json'), JSON.stringify(results, null, 2));
+console.log(`${results.filter((r) => r.ok).length}/${results.length} papers went from detection to export`);
+
+async function until(check: () => Promise<boolean>, ms: number): Promise<void> {
+  const end = Date.now() + ms;
+  while (!(await check())) {
+    if (Date.now() > end) throw new Error(`timed out after ${ms} ms`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}

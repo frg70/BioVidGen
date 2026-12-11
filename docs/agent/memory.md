@@ -105,12 +105,15 @@ Update this file at the end of every working session, in the same PR as the work
   - **Mapa**: 7 criba questions → field path, SVG diagram (this paper; builds on, cited by, related, your articles), lists, adds and assumes. No new endpoint;
   - checked by screenshots at 360 and 480 px; 208 unit tests, 38 e2e (incl. `vw1.spec.ts`). No axe run yet.
 - 2026-12-10: with the machine less loaded, all timing tests passed again (unit 208/208, e2e 37/37 incl. OP4-PERF-01).
-- [ ] **Next:** P0 exit checks (one paper detection → export on 3 publishers; gates green; spike numbers into the ADRs), then OP5 with a real provider after S1/S5 (owner decisions: default provider, key move D35).
-- [ ] **P0 exit:**
-  - one paper flows from detection to export on 3 publishers;
-  - OP5V has 0 false accepts on the adversarial set;
-  - all gates are green;
-  - spike numbers are written into the ADRs.
+- [x] **P0 exit run** (2026-12-10, `extension/scripts/p0-exit.ts`, live backend, headless Chromium, output kept outside the repo):
+  - PLOS ONE, Frontiers, BMC (link.springer.com): 3/3 went detection → header → status → Resumir → export; 9.9–14.1 s per paper;
+  - all 9 slots verified; the run caught the stub quoting subheadings ("Data source" glued to the sentence, then "Study design and participants" alone). Fixed: split on blank lines, and prefer a candidate that ends like a sentence (test OP5-UNIT-01 added). 9/9 quotes now real sentences;
+  - spike numbers written into ADR-0007, 0009, 0010, 0011 (S2, S3, OP3, OP4, OP1 sample, exit run);
+  - gates at that commit: backend pytest exit 0, ruff clean, extension lint and typecheck clean.
+- [ ] **P0 exit, still open:**
+  - spikes S1, S4, S5, S6, S7 not run; S1 and S5 block OP5 with a real provider (owner decisions: default provider, key move D35);
+  - no axe run on the panel;
+  - owner decision: KG1 stores section text in `kg_nodes` while OP4-SEC-04 says ArticleText is not stored unless pinned.
 
 Human track, in parallel. It is on the critical path through ADR-0008.
 - [ ] OP11 guideline v1 + batch 1 of 10 concierge summaries (QFB lead, physician).
@@ -268,9 +271,12 @@ Append as you find them, one line each, with the date.
 - 2026-12-10: `getComputedStyle` property reads cost ~1-2 µs each in Chromium; on a 60k-node page they dominate a DOM walk. Read each style once, and layout only where an element can move.
 - 2026-12-10: MDPI (Akamai) answers headless Chromium with a 403 "Access Denied" page that has text; a spike that does not check the status scores the error page (first OP4 score read H2 74%, really 93%).
 - 2026-12-10: Playwright `click()` can add ~2 s of actionability waiting on the first click in a busy panel; time product paths from `element.click()` via `evaluate`.
+- 2026-12-10: Playwright on an extension page: `waitForFunction` with a string fails (the page CSP forbids eval), and functions passed from a tsx script fail with `__name is not defined` (esbuild keepNames). `evaluate('expr')` works; poll for waits.
+- 2026-12-10: `taskkill /T` reports "operation not permitted" on a backend tree started through WMI, yet the tree does exit; check the port owner's creation time after a restart.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
+- 2026-12-10 (c): Spike OP4 H1/H2 recorded; OP5 stub, OP13 export, VW5, VW3 and VW1 built; ADR-0014 (owner kept manual pairing, copy-command added). P0 exit run 3/3 on real pages after fixing the stub's subheading quotes.
 - 2026-12-10 (b): OP4 built test-first. Backend half: segmenter + route (red: collection error → 22 green); a pre-existing KG1 timing test failed from Windows clock ticks (fixed). Extension half: extractor, client, panel; PERF-01 first 4.9–6.5 s, fixed to 1.26–1.40 s by one style read per element and Readability only without headings (D41).
 - 2026-12-10: Owner asked for a graph that shows what a paper contributes and what it assumes, with criba = questions over it, then set the goal "finish the complete implementation". Found the fields in the v1 process map (Criba `ScreeningReport`, Mapa `CitationGraph`). ADR-0012 (Proposed), plan, catalog rows, D39. Built KG1 test-first (red: collection error → green). Practice run on 11 CC-BY papers found 4 real causes of misses (numbered headings, en dash, headings as statements, n order); fixed with tests. LLM free-form Q&A left for the owner (rule 7). Mutation 68.9% → 94.3% (tests added, dead code removed). Owner accepted ADR-0012 A, then ADR-0013 with a change (evidence = graph nodes, the section is an attribute, no per-section cap), rule 7 amended; D39 `declarations` goes in with OP4. gitleaks installed; branch pushed.
 - 2026-12-05: OP12 panel path. Owner decided the four `[decide]` items (D38). Built test-first in the backend (red: collection error → 43 green), then the panel chip. First mutation run 80% found untested `date-parts`, `partial_retraction`, withdrawal cancelled by reinstatement, same-day ordering, caps; tests added, code unchanged. KPI-04 sample showed Crossref's openRxiv move.

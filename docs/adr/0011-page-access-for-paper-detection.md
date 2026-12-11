@@ -50,3 +50,9 @@ Bad:
 ## Revisit when
 - Fixtures or pilot use show a large share of papers read outside the list. The local log counts typed DOIs (`doiSource.manual`), which measures this.
 - Someone wants on-click again. **Untested alternative:** turn `openPanelOnActionClick` off and call `chrome.sidePanel.open()` from `action.onClicked`, where an `activeTab` grant is documented. It needs a new spike and the owner's approval, since it adds two permissions.
+
+## Spike results (P0)
+- Detection H1 sample (2026-11-05): `citation_doi` was present on all 8 articles whose page loaded with metadata (the plan wants 60). Every one also had more than one distinct DOI in the body, up to 91. Fixture suite: 11 of 11 labelled DOIs found, no wrong paper.
+- OP4 text spike (2026-12-10, 50 open-access articles from 5 journals, checked against Europe PMC JATS): publisher pages usable on 76% of all pages (95% of those that loaded), section boundaries right on 93%. MDPI answered HTTP 403 to every headless load, so it is untested.
+- Since OP3, a typed DOI is checked against OpenAlex.
+- P0 exit run (2026-12-10): PLOS ONE, Frontiers and BMC were detected on their real pages with the right title, 3 of 3.

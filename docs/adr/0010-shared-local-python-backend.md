@@ -102,3 +102,9 @@ Rough effort for steps 1–3: 6–10 developer-days, low confidence. Packaging (
 - More than 30% (proposed) of pilot students cannot install or start the backend.
 - Chromebooks are a meaningful share of target users (Q3 hardware survey).
 - No packaging tool satisfies rule 8.
+
+## Spike results (P0)
+- **S2 passed** (2026-11-05): see ADR-0007. The first revisit trigger did not fire. An allowed site can still ask Chrome for local-network access, so the backend's Origin allowlist and pairing token carry the security.
+- OP3 spike (2026-11-07, 204 MEDLINE + 200 Latin American DOIs): OpenAlex alone gives authors 99.0% / 98.0% and keywords or topics 99.0% / 99.5%; Crossref adds +0 pp, so it was dropped (D36). Both-host p95 0.78 s / 0.71 s.
+- P0 exit run (2026-12-10): with the backend on 127.0.0.1, one paper each from PLOS ONE, Frontiers and BMC (link.springer.com) went from detection through header, status, summary (stub) and export. 3 of 3 passed, 9.9–14.1 s per paper headless (`extension/scripts/p0-exit.ts`).
+- Packaging (step 5) is still open.
