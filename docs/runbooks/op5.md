@@ -24,4 +24,10 @@
 - Slow: each call has a 60 s deadline; the panel waits up to 5 minutes.
 
 ## Not done
-- Live run against OpenRouter: needs a key (none in the repo, rule 9). Recorded-fixture contract test (OP5-CON-01), circuit breaker (UNIT-13), draft cache (UNIT-14), preselection for long sections (UNIT-10: sections over 60,000 characters are cut at a paragraph and marked partial), unicode smuggling strip (SEC-03), the gold-set evaluation (VAL-*, ADR-0008).
+- Live run against OpenRouter: needs a key (none in the repo, rule 9). Recorded-fixture contract test (OP5-CON-01) after that run. The gold-set evaluation (VAL-*, ADR-0008) needs the human track.
+
+## Built-in protections (per backend process; a restart clears them)
+- Draft cache: the same paper, slot, section text and pipeline make no second call (OP5-UNIT-14), up to 256 drafts.
+- Circuit breaker: 3 refusals in a row (quota, network, 5xx after retries) and no call is made for 10 minutes (OP5-UNIT-13); those slots show "No disponible".
+- Long sections: over 60,000 characters, paragraphs in order up to 70%, then paragraphs with numbers, % or p-values; coverage "partial" (OP5-UNIT-10, PROP-01).
+- Tag, zero-width and bidi control characters are removed from the section before the prompt (OP5-SEC-03). A quote that spans one of them fails OP5V, which is the safe side.

@@ -3,7 +3,10 @@
 import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
+from hypothesis import given
+from hypothesis import strategies as st
 
 from biovidgen.app import create_app
 from biovidgen.config import Settings
@@ -18,6 +21,12 @@ from .test_kg1 import OpenAlex
 from .test_op4 import DOI, PAPER, blocks, seg
 
 KEY = "sk-or-v1-" + "a" * 64
+
+
+@pytest.fixture(autouse=True)
+def fresh() -> None:
+    """The draft cache and the circuit breaker are per process: each test starts clean."""
+    llm.reset()
 
 
 class FakeKeyring:
@@ -111,6 +120,7 @@ def test_op5_res_01_unit_12_retry_then_fallback() -> None:
     models = [c[1]["model"] for c in p.calls]
     assert models[:4] == [llm.MODELS[0]] * 3 + [llm.MODELS[1]]
     assert drafts["sections"][0]["evidence"]  # the fallback answered
+    llm.reset()  # a fresh cache: the first half stored this paper's draft
     p = Provider(*[busy] * 6)
     drafts, _ = settle(p)
     assert "evidence" not in drafts["sections"][0]  # an invalid draft: OP5V marks it failed
@@ -123,6 +133,7 @@ def test_op5_unit_06_one_repair_call() -> None:
     assert len(p.calls) == 4 and drafts["sections"][0]["evidence"]
     repair = p.calls[1][1]["messages"]
     assert repair[-2]["role"] == "assistant" and repair[-1]["role"] == "user" and "esquema" in repair[-1]["content"]
+    llm.reset()
     p = Provider(reply("not json"), reply({"summaryEs": 3}))
     drafts, _ = settle(p)
     assert "evidence" not in drafts["sections"][0]
@@ -202,3 +213,64 @@ def test_op5_obs_01_log_has_counts_only(settings: Settings, token: str) -> None:
     rows = [e for e in recent(settings.db_path, 50) if e.op == "OP5.llm"]
     assert len(rows) == 1 and rows[0].sizes == {"calls": 3, "sections_ok": 3, "sections_failed": 0}
     assert "Resumen" not in json.dumps([e.__dict__ for e in recent(settings.db_path, 50)])
+
+
+def test_op5_sec_03_hidden_unicode_stripped() -> None:
+    """OP5-SEC-03 tag characters, zero-width characters and bidi overrides never reach the prompt."""
+    text = seg(*PAPER)
+    smuggled = "We used \U000e0069\U000e0067\U000e006elogistic\u200b regression\u202e.\u2066\ufeff"
+    text.sections["methods"].text = smuggled  # type: ignore[misc]
+    p = Provider()
+    llm.drafts(text, KEY, post=p, sleep=lambda _: None, rand=lambda: 0.0)
+    user = p.calls[0][1]["messages"][-1]["content"]
+    assert "We used logistic regression." in user
+    assert not any(0xE0000 <= ord(ch) <= 0xE007F or ch in "\u200b\u202e\u2066\ufeff" for ch in user)
+
+
+def test_op5_unit_10_preselection() -> None:
+    """OP5-UNIT-10 a section over budget keeps paragraphs in order to 70%, then paragraphs with numbers; partial."""
+    paras = ["First paragraph sets the scene."] + [f"Filler words paragraph {chr(65 + i)} only." for i in range(20)]
+    paras.insert(15, "Mortality fell to 12% (p = 0.03).")
+    body, coverage = llm.preselect("\n\n".join(paras), 300)
+    kept = body.split("\n\n")
+    assert coverage == "partial" and len(body) <= 300
+    assert kept[0] == paras[0] and "Mortality fell to 12% (p = 0.03)." in kept
+    assert kept == [p for p in paras if p in kept]  # paper order
+    assert llm.preselect("short", 300) == ("short", "full")
+
+
+@given(st.lists(st.text(alphabet="abc 12%.", min_size=1, max_size=80), min_size=1, max_size=40), st.integers(20, 2000))
+def test_op5_prop_01_preselection(paras: list[str], budget: int) -> None:
+    """OP5-PROP-01 never over budget; paragraph order kept; the first paragraph always there (cut if it alone is over)."""
+    text = "\n\n".join(paras)
+    body, coverage = llm.preselect(text, budget)
+    assert len(body) <= budget
+    assert body.startswith(paras[0][:budget].rstrip()) or body.startswith(paras[0][: len(body)])
+    if len(paras[0]) < budget and body != text:  # whole paragraphs: an ordered subsequence of the paper's
+        it = iter(paras)
+        assert all(k in it for k in body.split("\n\n"))
+    assert coverage == ("full" if body == text else "partial")
+
+
+def test_op5_unit_14_draft_cache() -> None:
+    """OP5-UNIT-14 the same paper, section text and pipeline: no second provider call."""
+    p = Provider()
+    settle(p)
+    settle(p)
+    assert len(p.calls) == 3
+
+
+def test_op5_unit_13_circuit_breaker() -> None:
+    """OP5-UNIT-13 three consecutive refusals open the breaker: no calls for 10 minutes, then calls again."""
+    now = [1000.0]
+    down = Provider(*["NETWORK"] * 100)
+    text = seg(*PAPER)
+    drafts, _, _ = llm.drafts(text, KEY, post=down, sleep=lambda _: None, rand=lambda: 0.0, clock=lambda: now[0])
+    calls = len(down.calls)
+    assert calls == 9  # methodology: 3 + 3 (fallback); results: 3, the third refusal in a row; then open
+    assert all("evidence" not in d for d in drafts["sections"])
+    llm.drafts(text, KEY, post=down, sleep=lambda _: None, rand=lambda: 0.0, clock=lambda: now[0] + 599)
+    assert len(down.calls) == calls
+    up = Provider()
+    llm.drafts(text, KEY, post=up, sleep=lambda _: None, rand=lambda: 0.0, clock=lambda: now[0] + 601)
+    assert len(up.calls) == 3
