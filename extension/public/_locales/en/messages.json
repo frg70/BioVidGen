@@ -226,6 +226,8 @@
   "keyBad": { "message":"That key does not look valid. Copy all of it, without spaces." },
   "keyKeychain": { "message":"Could not save to the system keychain." },
   "keyOff": { "message":"Could not reach BioVidGen. Check that it is running." },
-  "summaryNoKey": { "message":"No AI key: each section shows quotes from the paper only, no summary." },
-  "summaryOpenOptions": { "message":"Add a key in Options" }
+  "summaryNoKey": { "message":"Summary without AI: each section shows quotes from the paper only. For an AI-written summary, turn on \"AI summaries (experimental)\" and save a key in Options." },
+  "summaryOpenOptions": { "message":"Open Options" },
+  "aiSummariesLabel": { "message":"AI summaries (experimental)" },
+  "aiSummariesNote": { "message":"Off by default. Until their quality is checked against expert summaries, the summary shows only verified quotes from the paper. If you turn this on, each section is sent to the AI provider and the text the model writes may contain errors; quotes are still checked word for word." }
 }

@@ -13,6 +13,7 @@ import re
 import secrets
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from importlib.resources import files
 
 from pydantic import ValidationError
@@ -22,12 +23,30 @@ from .contracts import ArticleText, ProviderMeta, SectionDraft
 from .normaliser import NORMALISER_VERSION
 from .stub import SOURCES
 
-PROVIDER = "openrouter"
-URL = "https://openrouter.ai/api/v1/chat/completions"
-ALLOWED = frozenset({"https://openrouter.ai"})  # rule 1: the student's chosen LLM host
-# Live model list, 2026-12-10: the `:free` models whose endpoints support `structured_outputs`. The first is the
-# default, the second the plan's one fallback (OP5 §8).
-MODELS = ("meta/muse-ember-1.1:free", "nvidia/nemotron-3.5-super-vl:free")
+
+@dataclass(frozen=True)
+class Spec:
+    url: str
+    models: tuple[str, ...]  # the first is the default, the second the plan's one fallback (OP5 §8)
+    extra: dict = field(default_factory=dict)  # provider-only request fields
+
+
+PROVIDERS = {
+    # D44. Live model list, 2026-12-10: the `:free` models whose endpoints support `structured_outputs`;
+    # `require_parameters` makes OpenRouter refuse an endpoint that would ignore the schema.
+    "openrouter": Spec(
+        "https://openrouter.ai/api/v1/chat/completions",
+        ("meta/muse-ember-1.1:free", "nvidia/nemotron-3.5-super-vl:free"),
+        {"provider": {"require_parameters": True}},
+    ),
+    # D47 (owner, 2026-12-10). Probed live: `response_format` json_schema accepted and followed by this model;
+    # `nvext.guided_json` refused (400). No fallback: the other catalog models probed returned no content.
+    "nvidia": Spec("https://integrate.api.nvidia.com/v1/chat/completions", ("nvidia/nemotron-3.5-super-vl-120b-a12b",)),
+}
+PROVIDER = "openrouter"  # the default (D44)
+MODELS = PROVIDERS[PROVIDER].models
+# rule 1: only the chosen provider's URL is ever built, and only these origins can be reached
+ALLOWED = frozenset("/".join(s.url.split("/")[:3]) for s in PROVIDERS.values())
 TIMEOUT_S = 60.0
 BUDGET_CHARS = 60_000  # section text per call; longer sections are preselected (plan §4), coverage "partial"
 BREAKER_FAILS = 3  # consecutive refusals (quota, transport) before the provider rests
@@ -119,14 +138,23 @@ def _user(title: str | None, section: str, text: str, nonce: str) -> str:
     )
 
 
-def _parse(answer: http.Answer | http.Failure, slot: str, coverage: str) -> tuple[dict | None, str | None, str | None]:
+def _parse(
+    answer: http.Answer | http.Failure, slot: str, coverage: str, stats: dict[str, int] | None = None
+) -> tuple[dict | None, str | None, str | None]:
     """(draft, raw content, error) — draft None with raw content means a repairable schema error."""
     if not isinstance(answer, http.Answer) or answer.status != 200:
         return None, None, None
     try:
-        content = json.loads(answer.body)["choices"][0]["message"]["content"]
+        reply = json.loads(answer.body)
+        choice = reply["choices"][0]
+        content = choice["message"]["content"]
     except (ValueError, KeyError, IndexError, TypeError):
         return None, None, None
+    if stats is not None:  # OP5-OBS-01: sizes only, to tell a cut answer from an empty one
+        usage = reply.get("usage") if isinstance(reply.get("usage"), dict) else {}
+        tokens = usage.get("completion_tokens")
+        stats["tokens"] += tokens if isinstance(tokens, int) else 0
+        stats["cut"] += choice.get("finish_reason") == "length"
     try:
         raw = json.loads(content)
         draft = SectionDraft.model_validate({**raw, "section": slot, "coverage": coverage})
@@ -139,6 +167,7 @@ def drafts(
     text: ArticleText,
     key: str,
     *,
+    provider: str = PROVIDER,
     title: str | None = None,
     post: Post = _post,
     sleep: Callable[[float], None] = time.sleep,
@@ -149,16 +178,17 @@ def drafts(
     A draft made before for the same paper, slot, text and pipeline is reused (OP5-UNIT-14); after BREAKER_FAILS
     refusals in a row no call is made for BREAKER_REST_S (OP5-UNIT-13)."""
     out: list[dict] = []
-    counts = {"calls": 0, "sections_ok": 0, "sections_failed": 0}
+    counts = {"calls": 0, "sections_ok": 0, "sections_failed": 0, "tokens": 0, "cut": 0, "empty": 0}
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "BioVidGen"}
-    used = MODELS[0]
+    spec = PROVIDERS[provider]
+    used = spec.models[0]
     for slot, names in SOURCES.items():
         name = next((n for n in names if n in text.sections), None)
         if name is None:
             out.append({"section": slot, "summaryEs": "", "evidence": [], "notReported": True})
             continue
         body_text, coverage = preselect(text.sections[name].text, BUDGET_CHARS)
-        cache_key = (text.doi_norm, slot, hashlib.sha256(body_text.encode()).hexdigest(), PROMPT_HASH, MODELS,
+        cache_key = (text.doi_norm, slot, hashlib.sha256(body_text.encode()).hexdigest(), PROMPT_HASH, spec.models,
                      NORMALISER_VERSION, text.headingsVersion)  # fmt: skip
         if cache_key in _CACHE:
             draft, used = _CACHE[cache_key]
@@ -174,7 +204,7 @@ def drafts(
             "json_schema": {"name": "section_draft", "strict": True, "schema": _schema(name, slot == "methodology")},
         }
         draft = None
-        for model in MODELS:
+        for model in spec.models:
             if clock() < _BREAKER["open_until"]:
                 break
 
@@ -185,17 +215,17 @@ def drafts(
                     "temperature": 0,
                     "top_p": 1,
                     "response_format": fmt,
-                    "provider": {"require_parameters": True},
+                    **spec.extra,
                 }
                 body = json.dumps(payload).encode()
 
                 def once(_url: str) -> http.Answer | http.Failure:
                     counts["calls"] += 1
-                    return post(URL, body, headers)
+                    return post(spec.url, body, headers)
 
-                return http.fetch(URL, once=once, sleep=sleep, rand=rand)[0]
+                return http.fetch(spec.url, once=once, sleep=sleep, rand=rand)[0]
 
-            draft, content, error = _parse(ask(messages), slot, coverage)
+            draft, content, error = _parse(ask(messages), slot, coverage, counts)
             if draft is None and content is not None:
                 repair = [
                     *messages,
@@ -205,7 +235,7 @@ def drafts(
                         "content": f"La respuesta no cumple el esquema: {error}. Devuelve solo el JSON corregido.",
                     },
                 ]
-                draft, _, _ = _parse(ask(repair), slot, coverage)
+                draft, _, _ = _parse(ask(repair), slot, coverage, counts)
             if draft is not None or content is not None:  # the model answered: no fallback for a bad answer
                 _BREAKER["fails"] = 0
                 used = model
@@ -218,13 +248,20 @@ def drafts(
             if len(_CACHE) >= CACHE_MAX:
                 _CACHE.pop(next(iter(_CACHE)))
             _CACHE[cache_key] = (draft, used)
+        if (
+            draft is not None
+            and not draft.get("summaryEs")
+            and not draft.get("evidence")
+            and not draft.get("notReported")
+        ):
+            counts["empty"] += 1
         out.append(draft if draft is not None else {"section": slot})
         counts["sections_ok" if draft is not None else "sections_failed"] += 1
-    return {"sections": out}, meta(text, used), counts
+    return {"sections": out}, meta(text, used, provider), counts
 
 
-def meta(text: ArticleText, model: str) -> ProviderMeta:
-    version = hashlib.sha256(f"{PROVIDER}|{model}|{PROMPT_HASH}|{NORMALISER_VERSION}|{text.headingsVersion}".encode())
+def meta(text: ArticleText, model: str, provider: str = PROVIDER) -> ProviderMeta:
+    version = hashlib.sha256(f"{provider}|{model}|{PROMPT_HASH}|{NORMALISER_VERSION}|{text.headingsVersion}".encode())
     return ProviderMeta(
-        provider=PROVIDER, modelId=model, promptHash=PROMPT_HASH, pipelineVersion=version.hexdigest()[:16]
+        provider=provider, modelId=model, promptHash=PROMPT_HASH, pipelineVersion=version.hexdigest()[:16]
     )

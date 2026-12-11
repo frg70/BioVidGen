@@ -45,6 +45,8 @@ export type KeyCode = ArticleCode | 'BAD_KEY' | 'KEYCHAIN_UNAVAILABLE';
 
 /** D44: three sections, one model call each, with retries and one fallback model, can take minutes on free tiers. */
 const SUMMARY_TIMEOUT_MS = 300_000;
+/** ADR-0008: the student's "AI summaries (experimental)" switch, in chrome.storage.local; absent means off. */
+export const AI_SUMMARIES_KEY = 'aiSummaries';
 
 const ForgottenSchema = z.object({ doi: z.string(), forgotten: z.literal(true) });
 
@@ -171,10 +173,11 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
     text: (doi: string, page: PageText, runId: RunId): Promise<Result<TextSummary, ArticleCode>> =>
       postPage('/api/v1/text', doi, page, runId, TextSummarySchema),
     /**
-     * OP5 (P0 stub) → OP5V: the same visible text, to the backend only; it answers the validated, stored Summary.
+     * OP5 → OP5V: the same visible text, to the backend only; it answers the validated, stored Summary. The model
+     * is used only with `ai` (the student's experimental switch, ADR-0008) and a saved key; else the P0 stub.
      */
-    summary: (doi: string, page: PageText, runId: RunId): Promise<Result<Summary, ArticleCode>> =>
-      postPage('/api/v1/summary', doi, page, runId, SummarySchema, SUMMARY_TIMEOUT_MS),
+    summary: (doi: string, page: PageText, runId: RunId, ai = false): Promise<Result<Summary, ArticleCode>> =>
+      postPage(ai ? '/api/v1/summary?ai=1' : '/api/v1/summary', doi, page, runId, SummarySchema, SUMMARY_TIMEOUT_MS),
     /** Where things stand now. Called when the panel opens and when the student asks to retry. */
     async check(runId: RunId): Promise<BackendResult> {
       const up = await reachable();

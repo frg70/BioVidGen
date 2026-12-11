@@ -27,6 +27,7 @@ class Settings:
     host: str = LOOPBACK
     extension_ids: tuple[str, ...] = ()
     max_body_bytes: int = 1_000_000  # ~1 MB: one paper's text with headroom (OP4 caps text at 200k chars)
+    llm_provider: str = "openrouter"  # D44 default; D47 adds "nvidia"
 
     def __post_init__(self) -> None:
         if self.host != LOOPBACK:
@@ -34,6 +35,10 @@ class Settings:
         bad = [i for i in self.extension_ids if not EXTENSION_ID.fullmatch(i)]
         if bad:
             raise ValueError(f"invalid Chrome extension id: {bad}")
+        from .summary.llm import PROVIDERS
+
+        if self.llm_provider not in PROVIDERS:
+            raise ValueError(f"unknown LLM provider {self.llm_provider!r}: one of {sorted(PROVIDERS)}")
 
     @property
     def db_path(self) -> Path:
@@ -46,4 +51,5 @@ class Settings:
             data_dir=Path(os.environ.get("BIOVIDGEN_DATA_DIR") or default_data_dir()),
             port=int(os.environ.get("BIOVIDGEN_PORT", DEFAULT_PORT)),
             extension_ids=ids,
+            llm_provider=os.environ.get("BIOVIDGEN_LLM_PROVIDER") or "openrouter",
         )

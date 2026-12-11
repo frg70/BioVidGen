@@ -115,6 +115,10 @@ Update this file at the end of every working session, in the same PR as the work
   - spikes: S4 passed, S6 closed, S7 answered (yes), S1 partial (Nano unavailable here), S5 docs only (2026-12-10); S1 and S5 block OP5 with a real provider (owner decisions: default provider, key move D35);
 - [x] **D46 stored text** (owner 2026-12-10: keep sentences, add Forget): the graph had kept every section's full text in the paper node; now disk holds only the graph's sentences, full text stays in memory (last 32 papers); `POST /api/v1/forget` + panel button **Olvidar este artículo** (graph, memory text, summaries); 90-day expiry at start and per build; old graphs stripped at start (in `build.py`, not a migration, to keep rule 4). Tests KG1-SEC-05…07, UNIT-17, MIG-02; catalog KG1 39/42.
 - [x] **OP5 real provider** (D44 OpenRouter `:free`, D45 key in the OS keychain, owner 2026-12-10): `summary/llm.py` (one section per call, strict `json_schema`, `require_parameters`, temperature 0, no tools, nonce delimiters, 3 attempts + fallback model + 1 repair); `keys.py` (keyring 25.7.0, MIT, registered); routes `/api/v1/provider`, `/provider/key`, `/provider/key/delete`; Options → **Proveedor de IA** (key + acknowledgement); panel note when the summary came from the stub; client timeout 5 min for Resumir. Models (live list 2026-12-10): `meta/muse-ember-1.1:free`, fallback `nvidia/nemotron-3.5-super-vl:free`. Then circuit breaker (3 refusals → 10 min rest), draft cache, preselection over 60k chars, hidden-character strip. Tests: 13 backend (OP5-SEC-02/03/08/09/10/12, UNIT-02/06/10/12/13/14/17, PROP-01, RES-01/04, OBS-01), client unit, options e2e. **Not run live: no key here.** CLAUDE.md rule 2 updated. Runbook `docs/runbooks/op5.md`.
+- [x] **ADR-0008 accepted** (owner 2026-12-10: keep the gate, hide AI by default). Options → **Resúmenes con IA (experimental)**, off by default (`chrome.storage.local` `aiSummaries`); the panel posts `?ai=1`; the backend uses the model only with `ai=1` and a key, else the stub (OP5-UNIT-25).
+- [x] **D47 NVIDIA provider** (owner 2026-12-10: "use NVIDIA_API_KEY in the .env, do not read it"): `BIOVIDGEN_LLM_PROVIDER=nvidia`, `nvidia/nemotron-3.5-super-vl-120b-a12b`, `response_format` json_schema; dev key from `<PROVIDER>_API_KEY` in the backend's environment (`uv run --env-file C:/…/.env`, forward slashes). `.env` is ignored; never read it.
+  - **First live run** (P0 exit papers, `p0-exit.ts --ai`): 3/3 to export, 60–86 s model time per paper, 9–12k completion tokens (mostly reasoning); OP5V verified **3/9** slots (all conclusions). Held back by OP5V: summary numbers in no quote (6), quotes > 400 chars (2), quote not found (1). A first run had 3 empty slots, the second none; OP5.llm now logs tokens, cut, empty (OBS-02). Prompt changes need QFB review (OP5-HUM-01).
+  - NVIDIA trial limits and data use **not verified**.
 
 Human track, in parallel. It is on the critical path through ADR-0008.
 - [ ] OP11 guideline v1 + batch 1 of 10 concierge summaries (QFB lead, physician).
@@ -177,7 +181,7 @@ Format: fact (date, source).
 - OpenAlex `pmid` filter
 - Prompt API names and `responseConstraint`
 - the Ollama version that added structured outputs
-- per-provider `response_format: json_schema` (docs read 2026-12-10, see S5; live call still needed)
+- per-provider `response_format: json_schema` (docs read 2026-12-10, see S5; live call still needed for OpenRouter, Gemini, Groq; NVIDIA verified live 2026-12-10)
 - licences of DOMPurify, mustache, Stryker (Dexie = Apache-2.0 and eslint-plugin-boundaries = MIT verified 2026-11-05; zod-to-json-schema not needed)
 - whether `America/Mexico_City` has no DST
 
@@ -188,7 +192,7 @@ Format: fact (date, source).
 | 0004 | Proposed (verified) | Permissive licences only; PDF toolchain without AGPL. |
 | 0006 | Proposed | Local-first Chrome extension; no backend. |
 | 0007 | Proposed (pending S1, S2, S5) | Free-first, pluggable LLM: Nano → Ollama → bring-your-own key. |
-| 0008 | Proposed | Expert-written (concierge) summaries + blind test vs ChatGPT gate the LLM build. Fail → verifier pivot. |
+| 0008 | **Accepted** 2026-12-10 | Expert-written (concierge) summaries + blind test vs ChatGPT gate the LLM build. Fail → verifier pivot. AI summaries off by default behind an Options switch until it passes. |
 | 0009 | Proposed (pending S6) | Build OP12 ourselves; Citicious as reference only. |
 | 0011 | **Accepted** 2026-11-05 | Paper detection reads only a fixed list of 14 publishers. On-click access failed its Chrome test and is out. |
 | 0010 | **Accepted** 2026-11-05 | One local Python backend (FastAPI + SQLite, 127.0.0.1) shared by the extension (thin client) and a local web app. Amends 0006. |
@@ -275,9 +279,12 @@ Append as you find them, one line each, with the date.
 - 2026-12-10: Playwright on an extension page: `waitForFunction` with a string fails (the page CSP forbids eval), and functions passed from a tsx script fail with `__name is not defined` (esbuild keepNames). `evaluate('expr')` works; poll for waits.
 - 2026-12-10: Stopping an extension's MV3 worker in Playwright: `ServiceWorker.stopAllWorkers` from a page session does nothing, and the `Worker` `close` event never fires; `Target.closeTarget` on the `service_worker` target works (poll `Target.getTargets`).
 - 2026-12-10: `taskkill /T` reports "operation not permitted" on a backend tree started through WMI, yet the tree does exit; check the port owner's creation time after a restart.
+- 2026-12-10: `uv run --env-file` with a Windows backslash path read it as `C:Users…` (backslashes dropped); use forward slashes.
+- 2026-12-10: NVIDIA `nemotron-3.5-super-vl-120b-a12b` spends 3–4k reasoning tokens per section; `max_tokens` 4096 cut one answer to empty content (`finish_reason` length).
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
+- 2026-12-10 (d): Owner accepted ADR-0008 (AI hidden by default) and asked for a live run on NVIDIA from `.env`. Built the switch and D47 test-first (red 4 → green); probed NVIDIA structured output live; two live runs, 3/9 slots verified, failures are OP5V number and length rules.
 - 2026-12-10 (c): Spike OP4 H1/H2 recorded; OP5 stub, OP13 export, VW5, VW3 and VW1 built; ADR-0014 (owner kept manual pairing, copy-command added). P0 exit run 3/3 on real pages after fixing the stub's subheading quotes.
 - 2026-12-10 (b): OP4 built test-first. Backend half: segmenter + route (red: collection error → 22 green); a pre-existing KG1 timing test failed from Windows clock ticks (fixed). Extension half: extractor, client, panel; PERF-01 first 4.9–6.5 s, fixed to 1.26–1.40 s by one style read per element and Readability only without headings (D41).
 - 2026-12-10: Owner asked for a graph that shows what a paper contributes and what it assumes, with criba = questions over it, then set the goal "finish the complete implementation". Found the fields in the v1 process map (Criba `ScreeningReport`, Mapa `CitationGraph`). ADR-0012 (Proposed), plan, catalog rows, D39. Built KG1 test-first (red: collection error → green). Practice run on 11 CC-BY papers found 4 real causes of misses (numbered headings, en dash, headings as statements, n order); fixed with tests. LLM free-form Q&A left for the owner (rule 7). Mutation 68.9% → 94.3% (tests added, dead code removed). Owner accepted ADR-0012 A, then ADR-0013 with a change (evidence = graph nodes, the section is an attribute, no per-section cap), rule 7 amended; D39 `declarations` goes in with OP4. gitleaks installed; branch pushed.

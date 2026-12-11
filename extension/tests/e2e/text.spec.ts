@@ -233,6 +233,7 @@ test('OP5-UNIT-01 OP13-E2E-01 skeleton: Resumir sends the visible text to the ba
   await expect(area.getByText('No se pudo usar el portapapeles: se descargó la hoja de lectura como archivo.')).toBeVisible();
 
   expect(backend.summaries).toHaveLength(1);
+  expect(backend.aiAsked).toEqual([false]); // OP5-UNIT-25: AI summaries are off until the student turns them on
   const sent = backend.summaries[0] as Sent;
   expect(sent.doi).toBe(DOI);
   expect(sent.blocks.map((b) => b.text).join('\n')).not.toContain(INJECTION);

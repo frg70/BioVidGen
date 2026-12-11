@@ -1,6 +1,7 @@
 """FastAPI app factory. One process serves the extension API and (later) the local web app."""
 
 import contextlib
+import os
 import re
 import sqlite3
 import time
@@ -72,6 +73,12 @@ def create_app(
     token = load_or_create_token(settings.data_dir)
     keystore = keys if keys is not None else KeyStore()
     post = llm_post if llm_post is not None else llm._post
+    chosen = settings.llm_provider
+
+    def api_key() -> str | None:
+        """The keychain; for a dev run, `<PROVIDER>_API_KEY` in this process's environment (D47). Never answered."""
+        return keystore.get(chosen) or os.environ.get(f"{chosen.upper()}_API_KEY") or None
+
     hosts = allowed_hosts(settings)
     origins = allowed_origins(settings)
 
@@ -143,7 +150,7 @@ def create_app(
         return JSONResponse(answer.model_dump(mode="json"))
 
     @app.post("/api/v1/summary")
-    async def summarise(request: Request) -> JSONResponse:
+    async def summarise(request: Request, ai: int = 0) -> JSONResponse:
         """OP5 (P0 stub) → OP5V: the page's visible blocks → ArticleText → drafts → validated, stored Summary.
         The text is not kept (OP4-SEC-04); only the Summary, whose quotes are verbatim from it, is stored."""
         start = time.perf_counter()
@@ -155,9 +162,9 @@ def create_app(
         if not DOI.fullmatch(text.doi_norm):
             return JSONResponse({"error": "BAD_DOI"}, status_code=400)
         run_id = request.state.run_id
-        key = keystore.get(llm.PROVIDER)
-        if key:  # D44: the provider, one section per call; without a key, the P0 stub
-            drafts, meta, sizes = await run_in_threadpool(llm.drafts, text, key, post=post)
+        key = api_key() if ai == 1 else None
+        if key:  # ADR-0008: only when the student turned on AI summarising (`ai=1`) and a key is set; else the stub
+            drafts, meta, sizes = await run_in_threadpool(llm.drafts, text, key, provider=chosen, post=post)
             op = "OP5.llm"
         else:
             drafts, meta, sizes, op = stub.drafts(text), stub.meta(text), {"sections": len(text.sections)}, "OP5.stub"
@@ -176,7 +183,7 @@ def create_app(
     @app.get("/api/v1/provider")
     def provider() -> dict[str, object]:
         """D44/D45: the provider and models used to summarise, and whether a key is saved. Never the key."""
-        return {"provider": llm.PROVIDER, "models": list(llm.MODELS), "keySet": bool(keystore.get(llm.PROVIDER))}
+        return {"provider": chosen, "models": list(llm.PROVIDERS[chosen].models), "keySet": bool(api_key())}
 
     @app.post("/api/v1/provider/key")
     async def save_key(request: Request) -> JSONResponse:
@@ -186,13 +193,13 @@ def create_app(
             return JSONResponse({"error": "BAD_KEY"}, status_code=422)
         if not body.acknowledged:
             return JSONResponse({"error": "NOT_ACKNOWLEDGED"}, status_code=422)
-        if not keystore.set(llm.PROVIDER, body.key):
+        if not keystore.set(chosen, body.key):
             return JSONResponse({"error": "KEYCHAIN_UNAVAILABLE"}, status_code=503)
         return JSONResponse({"keySet": True})
 
     @app.post("/api/v1/provider/key/delete")
     def delete_key() -> dict[str, bool]:
-        keystore.delete(llm.PROVIDER)
+        keystore.delete(chosen)
         return {"keySet": False}
 
     @app.post("/api/v1/forget")

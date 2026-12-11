@@ -3,7 +3,10 @@
  * in the built extension. Needs `npm run build` and `uv run biovidgen` running with this build's extension id allowed
  * (the id comes from the absolute path of `.output/chrome-mv3`). Pairs with the token file; never prints it.
  *
- *   npx tsx scripts/p0-exit.ts <dir outside the repo>
+ *   npx tsx scripts/p0-exit.ts <dir outside the repo> [--ai]
+ *
+ * `--ai` turns on "Resúmenes con IA (experimental)" (ADR-0008): the backend then summarises with its provider and
+ * key, if it has one; else the P0 stub answers and the row says so.
  *
  * Exports hold quotes from the papers: keep `<dir>` outside the repo.
  */
@@ -19,6 +22,7 @@ const PAPERS = [
 ];
 
 const dir = process.argv[2];
+const ai = process.argv.includes('--ai');
 if (!dir) throw new Error('usage: npx tsx scripts/p0-exit.ts <dir>');
 mkdirSync(dir, { recursive: true });
 const extension = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
@@ -33,10 +37,10 @@ const context = await chromium.launchPersistentContext('', {
 });
 const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
 const extensionId = new URL(worker.url()).host;
-await worker.evaluate(async (t) => {
+await worker.evaluate(async (t: { token: string; ai: boolean }) => {
   const chrome = (globalThis as unknown as { chrome: { storage: { local: { set(items: object): Promise<void> } } } }).chrome;
-  await chrome.storage.local.set({ backendToken: t });
-}, token);
+  await chrome.storage.local.set({ backendToken: t.token, aiSummaries: t.ai });
+}, { token, ai });
 
 const results: Record<string, unknown>[] = [];
 for (const p of PAPERS) {
@@ -62,7 +66,8 @@ for (const p of PAPERS) {
     row.status = (await panel.locator('.status-band').innerText()).replace(/\s+/g, ' ').trim();
     // Resumir → sections (OP4 → OP5 stub → OP5V)
     await panel.getByRole('button', { name: 'Resumir' }).click();
-    await panel.locator('article.slot').or(panel.getByText(/No se pudo resumir|Solo se resume/)).first().waitFor({ timeout: 90_000 });
+    await panel.locator('article.slot').or(panel.getByText(/No se pudo resumir|Solo se resume/)).first().waitFor({ timeout: ai ? 600_000 : 90_000 });
+    row.stub = (await panel.getByText(/^Resumen sin IA/).count()) > 0;
     const slots = (await panel.evaluate(
       '[...document.querySelectorAll("article.slot")].map((el) => ({ slot: el.querySelector("h4")?.textContent, status: el.querySelector(".badge")?.textContent, quotes: el.querySelectorAll("blockquote").length }))',
     )) as unknown[];

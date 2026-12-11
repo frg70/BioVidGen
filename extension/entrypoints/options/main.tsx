@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
-import { createDefaultBackendClient, type ProviderInfo } from '../../src/backend/client';
+import { AI_SUMMARIES_KEY, createDefaultBackendClient, type ProviderInfo } from '../../src/backend/client';
 import { clearDb, openDb } from '../../src/core/db/index';
 import { t, type MessageKey } from '../../src/core/i18n';
 import { newRunId } from '../../src/core/runid';
@@ -65,6 +65,14 @@ function ProviderKey() {
   const [key, setKey] = useState('');
   const [ack, setAck] = useState(false);
   const [said, setSaid] = useState<MessageKey | null>(null);
+  const [ai, setAi] = useState(false);
+  useEffect(() => {
+    void browser.storage.local.get(AI_SUMMARIES_KEY).then((got) => setAi(got[AI_SUMMARIES_KEY] === true));
+  }, []);
+  const toggleAi = (on: boolean) => {
+    setAi(on);
+    void browser.storage.local.set({ [AI_SUMMARIES_KEY]: on });
+  };
   const load = async () => {
     const got = await backend.provider(newRunId());
     setInfo(got.ok ? got.value : 'off');
@@ -90,6 +98,11 @@ function ProviderKey() {
     <section aria-labelledby="providers-title">
       <h2 id="providers-title">{t('optionsProvidersTitle')}</h2>
       <p>{t('keyIntro')}</p>
+      <p>
+        <input id="ai-summaries" type="checkbox" checked={ai} onChange={(e) => toggleAi(e.currentTarget.checked)} aria-describedby="ai-summaries-note" />{' '}
+        <label for="ai-summaries">{t('aiSummariesLabel')}</label>
+      </p>
+      <p id="ai-summaries-note">{t('aiSummariesNote')}</p>
       {info === 'off' ? <p>{t('keyNeedsBackend')}</p> : null}
       {info !== null && info !== 'off' && info.keySet ? (
         <p>

@@ -6,7 +6,8 @@
   - Request: `response_format: json_schema` (strict), `provider.require_parameters: true`, temperature 0, no tools; the section inside `<<SECTION-nonce>>…<<END-nonce>>` with `<<` in the text turned into `‹‹`.
   - Up to 3 attempts per model (429, 5xx, timeouts; Retry-After honoured up to 10 s), then the fallback model once. Output that breaks the schema gets one repair call.
   - A slot that still fails is shown as "No disponible".
-- **Without a key**: the P0 stub (`summary/stub.py`): "[pendiente]" and the first sentence OP5V accepts. The panel says no key is set and links to Options.
+- **Only when the student asks** (ADR-0008, accepted 2026-12-10): Options → **Resúmenes con IA (experimental)**, off by default, kept in `chrome.storage.local` (`aiSummaries`). The panel then posts `?ai=1`. Without it the backend answers with the stub even when a key is saved, and no section leaves for an LLM host (OP5-UNIT-25).
+- **Without a key or with the switch off**: the P0 stub (`summary/stub.py`): "[pendiente]" and the first sentence OP5V accepts. The panel says no key is set and links to Options.
 
 ## Key
 - Options → **Proveedor de IA**: paste the key, tick the acknowledgement, **Guardar clave**. The backend keeps it in the OS keychain (service `BioVidGen`, user `openrouter`); on Windows: Credential Manager → Windows Credentials.
@@ -18,13 +19,22 @@
 - Free endpoints may keep or train on the text; the student acknowledges this before saving a key.
 - Models: `MODELS` in `summary/llm.py` (live list, 2026-12-10). Recheck with `GET https://openrouter.ai/api/v1/models` (no key): `:free` ids whose `supported_parameters` include `structured_outputs`.
 
+## Provider (D47)
+- `BIOVIDGEN_LLM_PROVIDER`: `openrouter` (default) or `nvidia` (`integrate.api.nvidia.com`, `nvidia/nemotron-3.5-super-vl-120b-a12b`, no fallback model). An unknown name stops the backend at start (OP5-CFG-02).
+- Dev run with a key from a file, never read into the repo or a log: `uv run --env-file C:/path/to/.env biovidgen` where the file holds `NVIDIA_API_KEY=…` (or `OPENROUTER_API_KEY=…`). Use forward slashes: uv read a Windows path with backslashes as `C:Users…`. The keychain still wins when both are set (OP5-SEC-13).
+- Live check: `cd extension && npx tsx scripts/p0-exit.ts <dir outside the repo> --ai`.
+- NVIDIA model is a reasoning model: 3–4k reasoning tokens per section; do not set `max_tokens` near 4096 or the answer is cut before any JSON (probe 2026-12-10: `finish_reason` "length", empty content).
+
 ## Diagnose
-- Log rows `OP5.llm` (sizes: calls, sections_ok, sections_failed) or `OP5.stub`, then `OP5V`. No text, quote or key is logged.
+- Log rows `OP5.llm` (sizes: calls, sections_ok, sections_failed, tokens, cut, empty) or `OP5.stub`, then `OP5V`. No text, quote or key is logged.
 - All slots "No disponible" with calls = 18: every call refused (quota, privacy setting, retired model). Check the key at openrouter.ai and the model list.
 - Slow: each call has a 60 s deadline; the panel waits up to 5 minutes.
 
+## Live runs
+- 2026-12-10, NVIDIA, three P0 exit papers, switch on: 3/3 to export; 60–86 s of model time each; OP5V verified 3/9 slots (all conclusions). Held back: summary numbers no quote carries (6 slots), quotes over 400 characters (2), one quote not in the text. The first run that evening had 3 empty slots; the second none. Raising the share is a prompt change (OP5-HUM-01, QFB review) measured on the gold set, not a looser OP5V (rule 5).
+
 ## Not done
-- Live run against OpenRouter: needs a key (none in the repo, rule 9). Recorded-fixture contract test (OP5-CON-01) after that run. The gold-set evaluation (VAL-*, ADR-0008) needs the human track.
+- Live run against OpenRouter: needs an OpenRouter key (none in the repo, rule 9). Recorded-fixture contract test (OP5-CON-01) after that run. The gold-set evaluation (VAL-*, ADR-0008) needs the human track.
 
 ## Built-in protections (per backend process; a restart clears them)
 - Draft cache: the same paper, slot, section text and pipeline make no second call (OP5-UNIT-14), up to 256 drafts.

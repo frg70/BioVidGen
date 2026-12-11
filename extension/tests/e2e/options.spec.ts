@@ -70,3 +70,25 @@ test('OP5-SEC-10 OP5-SEC-12 options: the OpenRouter key is saved only after the 
   await expect(section.getByRole('status')).toHaveText('Clave quitada.');
   await expect(section.getByLabel('Clave de OpenRouter')).toHaveValue('');
 });
+
+test('OP5-UNIT-25 options: AI summaries are off by default (ADR-0008); the switch is kept in the extension', async ({ context, extensionId, serviceWorker, backend }) => {
+  backend.state = 'on';
+  backend.token = 'e'.repeat(64);
+  await serviceWorker.evaluate(async (token) => {
+    const chrome = (globalThis as unknown as { chrome: { storage: { local: { set(items: object): Promise<void> } } } }).chrome;
+    await chrome.storage.local.set({ backendToken: token });
+  }, backend.token);
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  const toggle = options.getByRole('region', { name: 'Proveedor de IA' }).getByLabel(/Resúmenes con IA \(experimental\)/);
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  const read = () =>
+    serviceWorker.evaluate(async () => {
+      const chrome = (globalThis as unknown as { chrome: { storage: { local: { get(k: string): Promise<Record<string, unknown>> } } } }).chrome;
+      return (await chrome.storage.local.get('aiSummaries')).aiSummaries;
+    });
+  await expect.poll(read).toBe(true);
+  await options.reload();
+  await expect(options.getByLabel(/Resúmenes con IA \(experimental\)/)).toBeChecked();
+});

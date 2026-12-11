@@ -633,6 +633,10 @@ The evidence pack, the prompt wrapper and the answer checker. The LLM call itsel
 | OP5-RES-02 | RES | 60 s timeout | next provider | PR |
 | OP5-RES-03 | RES | network drop mid-stream | section failed, others continue | PR |
 | OP5-RES-04 | RES | keychain unavailable (D45) | reads as no key (stub answers); saving answers 503 `KEYCHAIN_UNAVAILABLE` | PR |
+| OP5-UNIT-25 | UNIT | AI switch (ADR-0008) | a saved key alone does not summarise with the model: only `ai=1` (the student's "Resúmenes con IA (experimental)" switch, off by default) does; otherwise the stub, no call | PR |
+| OP5-SEC-13 | SEC | dev key from the environment (D47) | `<PROVIDER>_API_KEY` in the backend's environment counts as a key for a dev run; never answered | PR |
+| OP5-CFG-02 | CFG | provider setting (D47) | `BIOVIDGEN_LLM_PROVIDER` names a known provider or the backend refuses to start | PR |
+| OP5-OBS-02 | OBS | cut and empty answers | the OP5.llm row counts completion tokens, answers cut by length and empty answers; sizes only | PR |
 | OP5-VAL-01 🛑 | VAL | field agreement | ≥80% per section per recommended provider on holdout (FP weight 3×) | EVAL |
 | OP5-VAL-02 | VAL | verified rate | ≥85% sections verified | EVAL |
 | OP5-VAL-03 | VAL | beats trivial extractor | design/n agreement > regex baseline | EVAL |

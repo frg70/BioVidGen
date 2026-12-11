@@ -461,7 +461,7 @@ td {
   }
 }
 
-/* A button that reads as a link inside a sentence (e.g. "Agregar una clave en Opciones"). */
+/* A button that reads as a link inside a sentence (e.g. "Abrir Opciones"). */
 button.link {
   min-height: 0;
   padding: 0;

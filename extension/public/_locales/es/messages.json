@@ -226,6 +226,8 @@
   "keyBad": { "message":"La clave no parece válida. Cópiala completa, sin espacios." },
   "keyKeychain": { "message":"No se pudo guardar en el llavero del sistema." },
   "keyOff": { "message":"No se pudo hablar con BioVidGen. Revisa que esté abierto." },
-  "summaryNoKey": { "message":"Sin clave de IA: cada sección muestra solo citas del artículo, sin resumen." },
-  "summaryOpenOptions": { "message":"Agregar una clave en Opciones" }
+  "summaryNoKey": { "message":"Resumen sin IA: cada sección muestra solo citas del artículo. Para un resumen escrito por IA, enciende «Resúmenes con IA (experimental)» y guarda una clave en Opciones." },
+  "summaryOpenOptions": { "message":"Abrir Opciones" },
+  "aiSummariesLabel": { "message":"Resúmenes con IA (experimental)" },
+  "aiSummariesNote": { "message":"Apagado por omisión. Mientras no se compruebe su calidad frente a resúmenes de expertos, el resumen muestra solo citas verificadas del artículo. Si lo enciendes, cada sección se envía al proveedor de IA y el texto que escribe el modelo puede contener errores; las citas siguen verificándose palabra por palabra." }
 }

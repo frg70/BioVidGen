@@ -92,8 +92,8 @@ Run from `extension/` (created by the SVC0 scaffold, 2026-11-05). Keep this tabl
 | Backend: mutation run (minutes; on temporary copies) | `uv run python scripts/mutation_run.py --unit op5v` (or `op3`, `op12`, `kg1`; `--file x.py` for one file; kg1 takes ~1 h) |
 | Backend: KG1 practice set (live network, output outside the repo) | `uv run python scripts/practice_kg.py fetch <dir>` then `… run <dir>` |
 | Backend: slow tests (nightly in CI) | `uv run pytest -m nightly` (`.github/workflows/nightly.yml` also runs the four mutation units) |
-| P0 exit live check (real pages, needs the running backend paired with the unpacked id) | `cd extension && npx tsx scripts/p0-exit.ts <dir outside the repo>` |
-| Backend: run locally | `uv run biovidgen` (env: `BIOVIDGEN_DATA_DIR`, `BIOVIDGEN_PORT` default 8765, `BIOVIDGEN_EXTENSION_IDS` comma-separated). The pairing token is in `<data dir>/token` |
+| P0 exit live check (real pages, needs the running backend paired with the unpacked id) | `cd extension && npx tsx scripts/p0-exit.ts <dir outside the repo>` (add `--ai` to turn on AI summaries) |
+| Backend: run locally | `uv run biovidgen` (env: `BIOVIDGEN_DATA_DIR`, `BIOVIDGEN_PORT` default 8765, `BIOVIDGEN_EXTENSION_IDS` comma-separated, `BIOVIDGEN_LLM_PROVIDER` `openrouter` or `nvidia`). The pairing token is in `<data dir>/token`. Dev key from a file: `uv run --env-file C:/…/.env biovidgen` (forward slashes; never read or print the file) |
 
 ## Non-negotiable rules
 

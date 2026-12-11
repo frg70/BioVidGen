@@ -2,7 +2,7 @@ import { render } from 'preact';
 import './styles.css';
 import { t } from '../../src/core/i18n';
 import { browser } from 'wxt/browser';
-import { createDefaultBackendClient, type BackendResult } from '../../src/backend/client';
+import { AI_SUMMARIES_KEY, createDefaultBackendClient, type BackendResult } from '../../src/backend/client';
 import { openDb, requestPersistence } from '../../src/core/db/index';
 import { createLogger, createMemorySink, type LogSink } from '../../src/core/log';
 import type { Env } from '../../src/core/diagnostics';
@@ -129,7 +129,9 @@ async function boot() {
       const runId = newRunId();
       return log.op(runId, 'OP5.summary', async () => {
         const read = await readPage(tabId, page.url);
-        return read.ok ? backend.summary(doi, read.value, runId) : read;
+        if (!read.ok) return read;
+        const ai = (await browser.storage.local.get(AI_SUMMARIES_KEY))[AI_SUMMARIES_KEY] === true; // ADR-0008: off by default
+        return backend.summary(doi, read.value, runId, ai);
       });
     },
     sources: async (doi) => {

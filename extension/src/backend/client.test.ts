@@ -278,6 +278,14 @@ describe('backend client: criba (KG1)', () => {
     expect(await setup({}).client.saveKey(key, true, run)).toEqual({ ok: false, code: 'UNPAIRED' });
   });
 
+  it('OP5-UNIT-25 summary() asks the backend for the AI path only when the student turned it on (ADR-0008)', async () => {
+    const { client, calls } = setup({ stored: TOKEN });
+    const page = { blocks: [{ text: 'Methods', heading: 1 }], lang: 'en', url: 'https://journals.plos.org/x' } as unknown as Parameters<typeof client.summary>[1];
+    await client.summary('10.1/a', page, newRunId());
+    await client.summary('10.1/a', page, newRunId(), true);
+    expect(calls.map((c) => c.url)).toEqual(['http://127.0.0.1:8765/api/v1/summary', 'http://127.0.0.1:8765/api/v1/summary?ai=1']);
+  });
+
   it('KG1-SEC-06 forget() posts only the DOI, with the token and run id, to the local backend', async () => {
     const { client, calls } = setup({ stored: TOKEN });
     const run = newRunId();

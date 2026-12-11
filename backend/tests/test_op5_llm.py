@@ -149,7 +149,7 @@ def test_op5_unit_02_route_uses_the_key_or_the_stub(settings: Settings, token: s
     assert client.post("/api/v1/summary", json=body, headers=h).json()["provider"] == "stub"
     assert not p.calls
     ring.set_password("BioVidGen", "openrouter", KEY)
-    r = client.post("/api/v1/summary", json=body, headers=h).json()
+    r = client.post("/api/v1/summary?ai=1", json=body, headers=h).json()
     assert r["provider"] == "openrouter" and r["modelId"] == llm.MODELS[0]
     assert r["sections"]["methodology"]["status"] == "verified"
     assert get_latest_summary(settings.db_path, DOI) is not None
@@ -209,9 +209,16 @@ def test_op5_obs_01_log_has_counts_only(settings: Settings, token: str) -> None:
     ring.set_password("BioVidGen", "openrouter", KEY)
     client = TestClient(create_app(settings, fetch=OpenAlex(), keys=KeyStore(ring), llm_post=Provider()), base_url=BASE)
     h = {"Origin": EXT_ORIGIN, "X-BVG-Token": token}
-    client.post("/api/v1/summary", json=blocks(*PAPER).model_dump(), headers=h)
+    client.post("/api/v1/summary?ai=1", json=blocks(*PAPER).model_dump(), headers=h)
     rows = [e for e in recent(settings.db_path, 50) if e.op == "OP5.llm"]
-    assert len(rows) == 1 and rows[0].sizes == {"calls": 3, "sections_ok": 3, "sections_failed": 0}
+    assert len(rows) == 1 and rows[0].sizes == {
+        "calls": 3,
+        "sections_ok": 3,
+        "sections_failed": 0,
+        "tokens": 0,
+        "cut": 0,
+        "empty": 0,
+    }
     assert "Resumen" not in json.dumps([e.__dict__ for e in recent(settings.db_path, 50)])
 
 
@@ -274,3 +281,62 @@ def test_op5_unit_13_circuit_breaker() -> None:
     up = Provider()
     llm.drafts(text, KEY, post=up, sleep=lambda _: None, rand=lambda: 0.0, clock=lambda: now[0] + 601)
     assert len(up.calls) == 3
+
+
+def test_op5_unit_02_nvidia_provider() -> None:
+    """OP5-UNIT-02 the NVIDIA API catalog (owner, 2026-12-10): its URL and model, `response_format` json_schema,
+    no OpenRouter-only fields."""
+    p = Provider()
+    text = seg(*PAPER)
+    drafts, meta, _ = llm.drafts(text, KEY, provider="nvidia", post=p, sleep=lambda _: None, rand=lambda: 0.0)
+    url, sent, headers = p.calls[0]
+    assert url == "https://integrate.api.nvidia.com/v1/chat/completions"
+    assert sent["model"] == llm.PROVIDERS["nvidia"].models[0] and "provider" not in sent
+    assert sent["response_format"]["type"] == "json_schema" and headers["Authorization"] == f"Bearer {KEY}"
+    assert meta.provider == "nvidia" and drafts["sections"][0]["evidence"]
+
+
+def test_op5_unit_25_ai_gate(settings: Settings, token: str) -> None:
+    """OP5-UNIT-25 (ADR-0008) a saved key alone does not summarise with the model: the request must ask (`ai=1`, the
+    student's experimental switch); otherwise the stub answers and no call is made."""
+    ring = FakeKeyring()
+    ring.set_password("BioVidGen", "openrouter", KEY)
+    p = Provider()
+    client = TestClient(create_app(settings, fetch=OpenAlex(), keys=KeyStore(ring), llm_post=p), base_url=BASE)
+    h = {"Origin": EXT_ORIGIN, "X-BVG-Token": token}
+    body = blocks(*PAPER).model_dump()
+    assert client.post("/api/v1/summary", json=body, headers=h).json()["provider"] == "stub" and not p.calls
+    assert client.post("/api/v1/summary?ai=1", json=body, headers=h).json()["provider"] == "openrouter"
+
+
+def test_op5_sec_13_env_key_for_dev(settings: Settings, token: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """OP5-SEC-13 a dev run may take the key from `<PROVIDER>_API_KEY` in the backend's environment (loaded by the
+    process, e.g. `uv run --env-file`); the key is still never answered."""
+    from dataclasses import replace
+
+    monkeypatch.setenv("NVIDIA_API_KEY", KEY)
+    p = Provider()
+    nv = replace(settings, llm_provider="nvidia")
+    client = TestClient(create_app(nv, fetch=OpenAlex(), keys=KeyStore(FakeKeyring()), llm_post=p), base_url=BASE)
+    h = {"Origin": EXT_ORIGIN, "X-BVG-Token": token}
+    info = client.get("/api/v1/provider", headers=h)
+    assert info.json()["provider"] == "nvidia" and info.json()["keySet"] is True and KEY not in info.text
+    r = client.post("/api/v1/summary?ai=1", json=blocks(*PAPER).model_dump(), headers=h).json()
+    assert r["provider"] == "nvidia" and p.calls[0][0].startswith("https://integrate.api.nvidia.com/")
+
+
+def test_op5_cfg_02_provider_setting() -> None:
+    """OP5-CFG-02 an unknown provider name refuses to start."""
+    with pytest.raises(ValueError, match="provider"):
+        Settings(data_dir=Path("x"), llm_provider="nope")
+
+
+def test_op5_obs_02_counts_tell_cut_from_empty() -> None:
+    """OP5-OBS-02 the counts carry completion tokens, answers cut by length and empty answers (live run 2026-12-10:
+    three slots came back empty), so a log row tells why a slot has no summary without any text."""
+    empty = {"summaryEs": "", "evidence": [], "notReported": False}
+    body = {"choices": [{"message": {"content": json.dumps(empty)}, "finish_reason": "length"}],
+            "usage": {"completion_tokens": 4096}}  # fmt: skip
+    cut = Answer(200, "application/json", json.dumps(body).encode(), None)
+    _, counts = settle(Provider(cut))
+    assert counts["tokens"] == 4096 and counts["cut"] == 1 and counts["empty"] == 1 and counts["sections_ok"] == 3
