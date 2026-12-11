@@ -28,9 +28,13 @@ export type Lookup = (doi: string) => Promise<Result<Resolved, ArticleCode>>;
 /** Checks a DOI's retraction and notice status through the backend (OP12), on every display. */
 export type Check = (doi: string) => Promise<Result<StatusResult, StatusCode>>;
 
+/** D46: forgets what the backend keeps about one paper (graph sentences, summaries). */
+export type Forget = (doi: string) => Promise<Result<null, ArticleCode>>;
+
 interface Actions {
   onEnterDoi: (raw: string) => boolean;
   onClearDoi: () => void;
+  forget?: Forget | null;
   lookup?: Lookup | null;
   check?: Check | null;
   ask?: Ask | null;
@@ -222,7 +226,7 @@ function ManualDoi({ onEnterDoi, focusOnMount }: { onEnterDoi: Actions['onEnterD
   );
 }
 
-function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, summarise, focusForm }: { page: PageContext; focusForm: boolean } & Actions) {
+function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, summarise, forget, focusForm }: { page: PageContext; focusForm: boolean } & Actions) {
   // A DOI found only in page text is not certain: the student confirms it, the tool does not guess (OP1 plan §9).
   const options = page.doiSource === 'regex' && page.doi ? [page.doi] : page.candidates;
   const [picked, setPicked] = useState<string | null>(null);
@@ -292,19 +296,37 @@ function ArticlePage({ page, onEnterDoi, onClearDoi, lookup, check, ask, summari
     {doi && summarise && !manual ? <Summary key={doi} doi={doi} pageTitle={page.title ?? lookedUpTitle} summarise={summarise} /> : null}
     {doi && ask ? <Criba key={doi} doi={doi} ask={ask} /> : null}
     {doi && ask ? <PaperMap key={doi} doi={doi} ask={ask} /> : null}
+    {doi && forget ? <ForgetPaper key={doi} doi={doi} forget={forget} /> : null}
     </>
   );
 }
 
+function ForgetPaper({ doi, forget }: { doi: string; forget: Forget }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const run = async () => {
+    setState('busy');
+    setState((await forget(doi)).ok ? 'done' : 'failed');
+  };
+  return (
+    <section class="forget" aria-label={t('forgetTitle')}>
+      <p class="note">{t('forgetNote')}</p>
+      <button type="button" onClick={run} disabled={state === 'busy'}>
+        {t('forgetButton')}
+      </button>
+      <p role="status">{state === 'done' ? t('forgetDone') : state === 'failed' ? t('forgetFailed') : ''}</p>
+    </section>
+  );
+}
+
 /** Everything in here is local to one page: PaperView remounts it when the student navigates. */
-function PageBody({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise }: { state: PanelState } & Actions) {
+function PageBody({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise, forget }: { state: PanelState } & Actions) {
   const { page } = state;
   const [cleared, setCleared] = useState(false);
   const clear = () => {
     setCleared(true); // focus goes back to the field
     onClearDoi();
   };
-  if (page?.kind === 'article') return <ArticlePage key={page.url} page={page} onEnterDoi={onEnterDoi} onClearDoi={clear} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} summarise={summarise ?? null} focusForm={cleared} />;
+  if (page?.kind === 'article') return <ArticlePage key={page.url} page={page} onEnterDoi={onEnterDoi} onClearDoi={clear} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} summarise={summarise ?? null} forget={forget ?? null} focusForm={cleared} />;
   if (page?.kind === 'result_list') return <p class="card">{t('panelList', String(page.resultIds.length))}</p>;
   return (
     <section class="card">
@@ -314,7 +336,7 @@ function PageBody({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise
   );
 }
 
-export function PaperView({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise, connection, notice, children }: { state: PanelState; connection?: ComponentChildren; notice?: ComponentChildren; children?: ComponentChildren } & Actions) {
+export function PaperView({ state, onEnterDoi, onClearDoi, lookup, check, ask, summarise, forget, connection, notice, children }: { state: PanelState; connection?: ComponentChildren; notice?: ComponentChildren; children?: ComponentChildren } & Actions) {
   return (
     <main>
       <header class="topbar">
@@ -322,7 +344,7 @@ export function PaperView({ state, onEnterDoi, onClearDoi, lookup, check, ask, s
         {connection}
       </header>
       {notice}
-      <PageBody key={state.navigation} state={state} onEnterDoi={onEnterDoi} onClearDoi={onClearDoi} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} summarise={summarise ?? null} />
+      <PageBody key={state.navigation} state={state} onEnterDoi={onEnterDoi} onClearDoi={onClearDoi} lookup={lookup ?? null} check={check ?? null} ask={ask ?? null} summarise={summarise ?? null} forget={forget ?? null} />
       {children}
       <p class="disclaimer">{t('panelDisclaimer')}</p>
     </main>

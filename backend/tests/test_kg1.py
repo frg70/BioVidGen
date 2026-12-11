@@ -872,3 +872,101 @@ def test_kg1_perf_02_criba(db: Path) -> None:
             times.append(time.perf_counter() - t)
     times.sort()
     assert times[int(len(times) * 0.95) - 1] <= 0.05, times[-5:]
+
+
+def stored_text(db: Path) -> str:
+    """Every byte KG1 keeps on disk."""
+    with connect(db) as c:
+        rows = c.execute("SELECT body FROM kg_nodes UNION ALL SELECT body FROM kg_edges").fetchall()
+    return "\n".join(r[0] for r in rows)
+
+
+UNQUOTED = "Zymurgy appears only in an ordinary sentence of the introduction."
+
+
+def test_kg1_sec_05_no_section_text_stored(db: Path) -> None:
+    """KG1-SEC-05 (D46) the graph keeps its sentences, never the sections: a sentence no fact quotes is not on disk,
+    yet MENTIONS finds it while the text is in memory."""
+    a = article()
+    sections = {**{n: s.text for n, s in a.sections.items()}, "introduction": UNQUOTED}
+    GraphBuilder(db, fetch=OpenAlex()).build(article(sections=sections), new_run_id())
+    on_disk = stored_text(db)
+    assert "Zymurgy" not in on_disk and '"sections"' not in on_disk
+    assert ask(db, "MENTIONS", "zymurgy").items[0].quote.text == UNQUOTED  # type: ignore[union-attr]
+    assert ask(db, "DESIGN").items  # the graph's own sentences are kept
+
+
+def test_kg1_unit_17_mentions_after_restart(db: Path) -> None:
+    """KG1-UNIT-17 (D46) with no text in memory (a restart), MENTIONS searches the stored sentences only."""
+    from biovidgen.graph import build
+
+    a = article()
+    sections = {**{n: s.text for n, s in a.sections.items()}, "introduction": UNQUOTED}
+    GraphBuilder(db, fetch=OpenAlex()).build(article(sections=sections), new_run_id())
+    design = ask(db, "DESIGN").items[0].quote
+    assert design is not None
+    word = max(re.findall(r"[A-Za-z]{6,}", design.text), key=len)
+    build.TEXTS.clear()
+    assert ask(db, "MENTIONS", "zymurgy").notFound
+    found = ask(db, "MENTIONS", word).items
+    assert found and all(word.lower() in i.quote.text.lower() for i in found if i.quote)
+
+
+def test_kg1_sec_06_forget(settings: Settings, token: str) -> None:
+    """KG1-SEC-06 (D46) forgetting a paper removes its node, edges, text in memory and stored summaries; another
+    paper's graph stays; the route needs the token."""
+    from biovidgen.graph import build
+    from biovidgen.summary.validate import get_latest_summary
+
+    from .test_op4 import PAPER, blocks
+
+    client = TestClient(create_app(settings, fetch=OpenAlex()), base_url=BASE)
+    h = {"Origin": EXT_ORIGIN, "X-BVG-Token": token}
+    other = "10.5555/other"
+    assert client.post("/api/v1/graph", json=article().model_dump(), headers=h).status_code == 200
+    assert client.post("/api/v1/graph", json=article(doi=other).model_dump(), headers=h).status_code == 200
+    from .test_op4 import DOI as OP4_DOI
+
+    assert client.post("/api/v1/summary", json=blocks(*PAPER).model_dump(), headers=h).status_code == 200
+    assert get_latest_summary(settings.db_path, OP4_DOI) is not None
+    assert client.post(f"/api/v1/forget?doi={DOI}", headers={"Origin": EXT_ORIGIN}).status_code == 401
+    assert client.post("/api/v1/forget?doi=nope", headers=h).json() == {"error": "BAD_DOI"}
+    r = client.post(f"/api/v1/forget?doi={DOI}", headers=h)
+    assert r.status_code == 200 and r.json() == {"doi": DOI, "forgotten": True}
+    assert client.post(f"/api/v1/forget?doi={OP4_DOI}", headers=h).status_code == 200
+    with connect(settings.db_path) as c:
+        assert c.execute("SELECT count(*) FROM kg_edges WHERE paper = ?", (DOI,)).fetchone() == (0,)
+        assert c.execute("SELECT count(*) FROM kg_nodes WHERE id = ?", (f"paper:{DOI}",)).fetchone() == (0,)
+        assert c.execute("SELECT count(*) FROM kg_edges WHERE paper = ?", (other,)).fetchone()[0] > 0
+    assert (str(settings.db_path), DOI) not in build.TEXTS
+    assert get_latest_summary(settings.db_path, OP4_DOI) is None
+    assert answer(settings.db_path, DOI, "DESIGN", None) == "NOT_BUILT"
+
+
+def test_kg1_sec_07_ninety_days(db: Path) -> None:
+    """KG1-SEC-07 (D46) a paper built more than 90 days ago goes at the next build and at start."""
+    t0 = 1_800_000_000.0
+    GraphBuilder(db, fetch=OpenAlex(), now=lambda: t0).build(article(), new_run_id())
+    GraphBuilder(db, fetch=OpenAlex(), now=lambda: t0 + 89 * 86400).build(article(doi="10.5555/b"), new_run_id())
+    assert answer(db, DOI, "DESIGN", None) != "NOT_BUILT"
+    GraphBuilder(db, fetch=OpenAlex(), now=lambda: t0 + 91 * 86400).build(article(doi="10.5555/c"), new_run_id())
+    assert answer(db, DOI, "DESIGN", None) == "NOT_BUILT"
+    assert answer(db, "10.5555/b", "DESIGN", None) != "NOT_BUILT"
+    from biovidgen.graph.build import expire
+
+    expire(db, t0 + 200 * 86400)
+    assert answer(db, "10.5555/b", "DESIGN", None) == "NOT_BUILT"
+
+
+def test_kg1_mig_02_sections_stripped(db: Path) -> None:
+    """KG1-MIG-02 (D46) at start, paper nodes stored before D46 lose their `sections`; edges kept."""
+    from biovidgen.graph.build import expire
+
+    body = json.dumps({"sections": {"methods": "Secret text."}, "source": "dom", "landscape": "ok", "builtAt": "9999"})
+    with connect(db) as c:
+        c.execute("INSERT INTO kg_nodes VALUES ('paper:10.1/a', 'paper', '10.1/a', ?)", (body,))
+        c.execute("INSERT INTO kg_edges VALUES ('10.1/a', 'paper:10.1/a', 'FACT', 'fact:aim:1', '{}')")
+    expire(db, time.time())
+    with connect(db) as c:
+        assert "Secret" not in c.execute("SELECT body FROM kg_nodes").fetchone()[0]
+        assert c.execute("SELECT count(*) FROM kg_edges").fetchone() == (1,)

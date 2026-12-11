@@ -1,13 +1,17 @@
 """KG1 build: the only writer of kg_nodes and kg_edges (rule 4). One paper's edges are replaced in one transaction, so
-a rebuild is idempotent; shared nodes (designs, methods, abbreviations, topics, works) are upserted and kept."""
+a rebuild is idempotent; shared nodes (designs, methods, abbreviations, topics, works) are upserted and kept.
+
+D46: the disk keeps the graph's sentences only. A paper's full sections live in process memory (`TEXTS`, the last
+MAX_TEXTS papers) for MENTIONS; a paper can be forgotten, and one built more than RETAIN_DAYS ago is deleted."""
 
 import hashlib
 import itertools
 import json
 import sqlite3
 import time
+from collections import OrderedDict
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ..db import connect
@@ -22,6 +26,49 @@ from .extract import LEXICON_VERSION, ORDER, Extracted, extract
 
 Node = tuple[str, str, str, dict]  # id, kind, label, body
 Edge = tuple[str, str, str, dict]  # src, rel, dst, body
+
+
+MAX_TEXTS = 32
+RETAIN_DAYS = 90
+# (db path, doi) -> {section: text}. ponytail: one process-wide LRU; lost on restart, then MENTIONS searches sentences.
+TEXTS: OrderedDict[tuple[str, str], dict[str, str]] = OrderedDict()
+
+
+def recent_text(db: Path, doi: str) -> dict[str, str] | None:
+    return TEXTS.get((str(db), doi))
+
+
+def _remember(db: Path, doi: str, sections: dict[str, str]) -> None:
+    key = (str(db), doi)
+    TEXTS[key] = sections
+    TEXTS.move_to_end(key)
+    while len(TEXTS) > MAX_TEXTS:
+        TEXTS.popitem(last=False)
+
+
+def forget(db: Path, doi: str) -> None:
+    """Deletes one paper's node and edges, and its text in memory. Shared nodes stay: they hold no paper text."""
+    TEXTS.pop((str(db), doi), None)
+    with connect(db) as c:
+        c.execute("DELETE FROM kg_edges WHERE paper = ?", (doi,))
+        c.execute("DELETE FROM kg_nodes WHERE id = ?", (f"paper:{doi}",))
+
+
+def expire(db: Path, now: float) -> None:
+    """Forgets every paper built more than RETAIN_DAYS before `now` (builtAt is ISO 8601 UTC, so text order is time),
+    and strips section text that builds before D46 kept on paper nodes."""
+    cutoff = (datetime.fromtimestamp(now, UTC) - timedelta(days=RETAIN_DAYS)).isoformat(timespec="milliseconds")
+    cutoff = cutoff.replace("+00:00", "Z")
+    with connect(db) as c:
+        c.execute(
+            "UPDATE kg_nodes SET body = json_remove(body, '$.sections') "
+            "WHERE kind = 'paper' AND json_type(body, '$.sections') IS NOT NULL"
+        )
+        old = [r[0] for r in c.execute(
+            "SELECT label FROM kg_nodes WHERE kind = 'paper' AND json_extract(body, '$.builtAt') < ?", (cutoff,)
+        )]  # fmt: skip
+    for doi in old:
+        forget(db, doi)
 
 
 def _iso(seconds: float) -> str:
@@ -42,7 +89,9 @@ class GraphBuilder:
         nodes, edges = _graph(article, got, land, self._now())
         saved = True
         try:
+            expire(self._db, self._now())
             _write(self._db, doi, nodes, edges)
+            _remember(self._db, doi, {name: s.text for name, s in article.sections.items()})
         except sqlite3.Error:
             saved = False
         summary = BuildSummary(
@@ -122,7 +171,6 @@ def _graph(
     doi = article.doi_norm
     paper = f"paper:{doi}"
     body = {
-        "sections": {name: s.text for name, s in article.sections.items()},
         "landscape": "unavailable" if land is None else "ok",
         "source": article.source,
         "builtAt": _iso(now),

@@ -15,7 +15,7 @@ import { GetPageText } from '../../src/text/messages';
 import { createPanelTracker, type PanelState, type TabsLike } from '../../src/detect/panel-tracker';
 import { newRunId } from '../../src/core/runid';
 import { BackendStatus, type BackendView } from './backend';
-import { PaperView, type Check, type Lookup } from './paper';
+import { PaperView, type Check, type Forget, type Lookup } from './paper';
 import type { Ask } from './criba';
 import type { Summarise } from './summary';
 
@@ -37,6 +37,7 @@ let lookupArticle: Lookup | null = null; // one function for the panel's life, s
 let checkStatus: Check | null = null;
 let askCriba: Ask | null = null;
 let summarise: Summarise | null = null;
+let forgetPaper: Forget | null = null;
 let logSink: LogSink | null = null; // VW5 reads it; set at boot
 const env = (): Env => ({
   extension: browser.runtime.getManifest().version,
@@ -48,7 +49,7 @@ function draw() {
   const connected = backendView === 'paired' || backendView === 'checking';
   const backendStatus = <BackendStatus view={backendView} extensionId={browser.runtime.id} moveFocus={studentActed} {...backendActions} />;
   render(
-    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null} ask={backendView === 'paired' ? askCriba : null} summarise={backendView === 'paired' ? summarise : null}
+    <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null} ask={backendView === 'paired' ? askCriba : null} summarise={backendView === 'paired' ? summarise : null} forget={backendView === 'paired' ? forgetPaper : null}
       connection={connected ? backendStatus : <p class="connection" data-state="off">{t('backendNotConnected')}</p>}
       notice={connected ? null : backendStatus}
     >
@@ -106,6 +107,13 @@ async function boot() {
     sent.set(key, sending);
     void sending.then((r) => r.ok || sent.delete(key)); // a failed send is tried again at the next question
     return sending;
+  };
+  forgetPaper = async (doi) => {
+    const runId = newRunId();
+    const done = await log.op(runId, 'KG1.forget', () => backend.forget(doi, runId));
+    // The backend no longer has this paper's text: the next question sends it again.
+    if (done.ok) for (const key of [...sent.keys()]) if (key.endsWith(`|${doi}`)) sent.delete(key);
+    return done;
   };
   askCriba = async (doi, question, arg) => {
     await sendText(doi); // a failure leaves the abstract-only graph in place: the answer says so

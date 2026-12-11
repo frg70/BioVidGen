@@ -31,6 +31,12 @@ def _put(db: Path, summary: Summary) -> None:
         )
 
 
+def forget(db: Path, doi: str) -> None:
+    """Deletes every stored Summary of one paper (D46: "forget this paper")."""
+    with connect(db) as c:
+        c.execute("DELETE FROM summaries WHERE doi = ?", (doi,))
+
+
 def _store(db: Path, summary: Summary) -> Summary | Literal["STORE_FAILED"]:
     for _ in range(2):  # retried once: another writer may hold the database (OP5V-RES-01)
         try:

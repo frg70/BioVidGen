@@ -38,6 +38,8 @@ const TOKEN = /^[0-9a-f]{64}$/;
 const HealthSchema = z.object({ ok: z.literal(true), version: z.string() });
 const StatusSchema = z.object({ paired: z.literal(true) });
 
+const ForgottenSchema = z.object({ doi: z.string(), forgotten: z.literal(true) });
+
 const parses = async (schema: z.ZodType, response: Response) => {
   try {
     return schema.safeParse(await response.json()).success;
@@ -102,7 +104,17 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
     return err('BACKEND_OFF');
   }
 
+  /** D46: deletes the paper's graph, its text in the backend's memory and its stored summaries. */
+  async function forget(doi: string, runId: RunId): Promise<Result<null, ArticleCode>> {
+    const token = await storedToken();
+    if (token === null) return err('UNPAIRED');
+    const url = `${BASE}/api/v1/forget?${new URLSearchParams({ doi }).toString()}`;
+    const got = await answer(await http.post(url, '', { timeoutMs: 10_000, retry: false, headers: { 'X-BVG-Token': token, 'X-BVG-Run-Id': runId } }), ForgottenSchema);
+    return got.ok ? ok(null) : got;
+  }
+
   return {
+    forget,
     /** OP3: the article's metadata, which the backend gets from OpenAlex. */
     article: (doi: string, runId: RunId): Promise<Result<Resolved, ArticleCode>> => byDoi('/api/v1/article', doi, runId, ResolvedSchema),
     /** OP12: retraction, expression-of-concern and preprint status, which the backend checks in OpenAlex and Crossref. */

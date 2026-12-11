@@ -65,3 +65,9 @@ Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py` (`
 - `check(pack, raw)`: `ANSWER_SCHEMA` (strict, at most 10 claims), else `BAD_OUTPUT`. An `S` claim survives only if its quote (20+ characters, 4+ words, at most 400) is found by OP5V's matcher inside the cited node, and if every number in the claim is in that quote. `L` gives a landscape item, `background` a background item. A claim matching `VERDICT` is dropped.
 - Mutation (`--file qa.py`): 96.8% (121/125), 2026-12-10. First run 61.9% found untested prompt format, budget edges, cited-works cap and quote bounds, and a kind-rank table that added nothing (removed: graph nodes before plain mentions is enough). Survivors: `Literal` strings, the first instruction line, `openalexId or ""`. kg1 unit with qa.py: 813/859, 94.6%.
 - Spanish questions over English papers match few words, so the graph nodes carry most packs; the budget decides how many.
+
+## Stored text and forgetting (D46, 2026-12-10)
+- Disk (`kg_nodes`, `kg_edges`) keeps only the graph's sentences, each with section and offsets. Full section text stays in backend memory for the last 32 papers (`graph/build.TEXTS`), for MENTIONS and the ADR-0013 pack; after a restart those search the stored sentences.
+- `POST /api/v1/forget?doi=` (panel: **Olvidar este artículo**) deletes the paper's node and edges, its text in memory and every stored Summary of it. Shared nodes (designs, methods, topics, works) stay: they hold no paper text.
+- A paper built more than 90 days ago is deleted at backend start and at each build. Graphs stored before D46 lose their `sections` at start.
+- Check by hand: `sqlite3 <data dir>/biovidgen.sqlite3 "select count(*) from kg_nodes where body like '%"sections"%'"` answers 0.

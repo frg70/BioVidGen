@@ -52,6 +52,7 @@ function setup(
     if (url.startsWith(CHECK)) return opts.checkBody?.() ?? json(CHECKS.retraction);
     if (url.startsWith(CRIBA_URL)) return opts.cribaBody?.() ?? json(CRIBA.DESIGN);
     if (url === TEXT_URL) return opts.textBody?.() ?? json(SUMMARY);
+    if (url.startsWith('http://127.0.0.1:8765/api/v1/forget?')) return json({ doi: new URL(url).searchParams.get('doi'), forgotten: true });
     return json({ paired: true });
   }) as typeof globalThis.fetch;
   const http = createHttp({
@@ -254,6 +255,16 @@ describe('backend client: criba (KG1)', () => {
     const plain = setup({ stored: TOKEN });
     await plain.client.criba(doi, 'DESIGN', run);
     expect([...new URL(plain.calls[0]?.url ?? '').searchParams.keys()]).toEqual(['doi', 'q']);
+  });
+
+  it('KG1-SEC-06 forget() posts only the DOI, with the token and run id, to the local backend', async () => {
+    const { client, calls } = setup({ stored: TOKEN });
+    const run = newRunId();
+    expect(await client.forget('10.1234/kg.a1', run)).toEqual({ ok: true, value: null });
+    const url = new URL(calls[0]?.url ?? '');
+    expect([url.host, url.pathname, [...url.searchParams.entries()], calls[0]?.init.method, calls[0]?.init.body]).toEqual(['127.0.0.1:8765', '/api/v1/forget', [['doi', '10.1234/kg.a1']], 'POST', '']);
+    expect(new Headers(calls[0]?.init.headers).get('X-BVG-Token')).toBe(TOKEN);
+    expect((await setup({ stored: TOKEN, validToken: 'x' }).client.forget('10.1/a', run)).ok).toBe(false);
   });
 
   it('KG1-RES-01 failures and answers that break the contract are codes, never an answer', async () => {

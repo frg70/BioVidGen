@@ -28,6 +28,8 @@ export interface BackendStub {
   /** OP5 bodies received on POST /api/v1/summary; answered with `summary` (a stored Summary) when set, else 503. */
   summaries: unknown[];
   summary?: unknown;
+  /** D46 DOIs received on POST /api/v1/forget. */
+  forgotten: string[];
 }
 
 /**
@@ -66,6 +68,11 @@ async function answerAsBackend(route: Route, backend: BackendStub): Promise<void
     backend.summaries.push(request.postDataJSON());
     return backend.summary === undefined ? route.fulfill({ status: 503, json: { error: 'UPSTREAM_DOWN' } }) : route.fulfill({ status: 200, json: backend.summary });
   }
+  if (path === '/api/v1/forget' && request.method() === 'POST') {
+    const doi = new URL(request.url()).searchParams.get('doi') ?? '';
+    backend.forgotten.push(doi);
+    return route.fulfill({ status: 200, json: { doi, forgotten: true } });
+  }
   return route.fulfill({ status: 200, json: { paired: true } });
 }
 
@@ -100,7 +107,7 @@ export const test = base.extend<{
   },
   // eslint-disable-next-line no-empty-pattern
   backend: async ({}, use) => {
-    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map(), texts: [], summaries: [] });
+    await use({ state: 'off', token: '', articles: new Map(), statuses: new Map(), cribas: new Map(), texts: [], summaries: [], forgotten: [] });
   },
   context: async ({ egress, pages, sites, backend }, use) => {
     const context = await chromium.launchPersistentContext('', {

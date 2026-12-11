@@ -20,6 +20,7 @@ type Backend = {
   articles: Map<string, unknown>;
   statuses: Map<string, unknown>;
   cribas: Map<string, unknown>;
+  forgotten: string[];
 };
 
 /** One paper page, and a backend that answers every panel call for it. */
@@ -85,6 +86,8 @@ async function useEverything(panel: Page): Promise<void> {
   const map = panel.getByRole('region', { name: 'Mapa del artículo' });
   await map.getByRole('button', { name: 'Dibujar el mapa' }).click();
   await expect(map.getByRole('group', { name: /^Mapa: / })).toBeVisible();
+  await panel.getByRole('button', { name: 'Olvidar este artículo' }).click();
+  await expect(panel.getByRole('region', { name: 'Olvidar este artículo' }).getByRole('status')).toHaveText('Listo: se borró lo guardado de este artículo.');
   await panel.locator('details.diagnostics > summary').click();
 }
 
@@ -112,6 +115,7 @@ test('SYS-A11Y-01 axe: the panel (pairing, and fully used) and the options page 
 
   await openPaired(context, serviceWorker, panel, extensionId);
   await useEverything(panel);
+  expect(backend.forgotten).toEqual([DOI]); // D46: the panel's Forget reaches the backend with this DOI only
   await axe(panel, 'panel, used');
 
   const options = await context.newPage();

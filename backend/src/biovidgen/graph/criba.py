@@ -9,6 +9,7 @@ from typing import Literal
 
 from ..db import connect
 from ..summary.normaliser import Normalised, find_quote, normalize, normalize_with_map
+from .build import recent_text
 from .contracts import CribaAnswer, Item, Quote, Source
 from .extract import ORDER, _Section
 
@@ -65,7 +66,7 @@ def answer(db: Path, doi: str, question: str, arg: str | None) -> CribaAnswer | 
             return "NOT_BUILT"
         paper = json.loads(row[0])
         edges = c.execute("SELECT rel, dst, body FROM kg_edges WHERE paper = ? ORDER BY rowid", (doi,)).fetchall()
-        items = _items(c, doi, paper, [(r, d, json.loads(b)) for r, d, b in edges], question, arg)
+        items = _items(c, db, doi, paper, [(r, d, json.loads(b)) for r, d, b in edges], question, arg)
     found = items if question != "ABBREVIATION" else [i for i in items if i.provenance == "paper"]
     return CribaAnswer(
         question=question,
@@ -81,7 +82,7 @@ def _q(body: dict) -> Quote:
     return Quote.model_validate(body["quote"])
 
 
-def _items(c, doi: str, paper: dict, edges: list, question: str, arg: str | None) -> list[Item]:
+def _items(c, db: Path, doi: str, paper: dict, edges: list, question: str, arg: str | None) -> list[Item]:
     if question == "DESIGN":
         return [
             Item(text=b["label"], provenance="paper", key=d.partition(":")[2], quote=_q(b))
@@ -112,7 +113,7 @@ def _items(c, doi: str, paper: dict, edges: list, question: str, arg: str | None
     if question == "ABBREVIATION":
         return _abbreviation(edges, arg or "")
     if question == "MENTIONS":
-        return _mentions(paper["sections"], arg or "")
+        return mentions(db, doi, edges, arg or "")
     if question == "FIELD":
         return _field(c, edges)
     if question in WORK_REL:
@@ -174,6 +175,24 @@ def _abbreviation(edges: list, short: str) -> list[Item]:
                     return [Item(text=b["expansion"], provenance="paper", key=name, quote=_q(b))]
                 return [Item(text=name, provenance="background", key=name, quote=_q(b))]
     return []
+
+
+def mentions(db: Path, doi: str, edges: list, term: str) -> list[Item]:
+    """The full text while it is in memory; after a restart, only the sentences the graph keeps (D46)."""
+    sections = recent_text(db, doi)
+    return _mentions(sections, term) if sections is not None else _mentions_stored(edges, term)
+
+
+def _mentions_stored(edges: list, term: str) -> list[Item]:
+    needle = normalize(term)
+    seen: dict[tuple[str, int], Quote] = {}
+    for _, _, body in edges:
+        if "quote" in body:
+            q = Quote.model_validate(body["quote"])
+            seen.setdefault((q.section, q.start), q)
+    hits = [q for q in seen.values() if needle and find_quote(normalize_with_map(q.text), needle) >= 0]
+    hits.sort(key=lambda q: (ORDER.index(q.section), q.start))
+    return [Item(text=q.text, provenance="paper", quote=q) for q in hits[:MAX_MENTIONS]]
 
 
 def _mentions(sections: dict[str, str], term: str) -> list[Item]:

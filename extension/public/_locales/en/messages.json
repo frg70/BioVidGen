@@ -208,5 +208,10 @@
   "articleMoreKeywords": {"message":"+$COUNT$ more","placeholders":{"COUNT":{"content":"$1"}}},
   "articleFewerKeywords": { "message":"Show fewer" },
   "backendPairCopyCommand": { "message":"Copy command" },
-  "backendPairCommandCopied": { "message":"Command copied." }
+  "backendPairCommandCopied": { "message":"Command copied." },
+  "forgetTitle": { "message":"Forget this paper" },
+  "forgetButton": { "message":"Forget this paper" },
+  "forgetNote": { "message":"BioVidGen keeps the paper's sentences used by the map and the summary on this computer. They are deleted after 90 days." },
+  "forgetDone": { "message":"Done: what was kept about this paper was deleted." },
+  "forgetFailed": { "message":"Could not delete. Check that BioVidGen is running." }
 }

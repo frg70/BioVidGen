@@ -208,5 +208,10 @@
   "articleMoreKeywords": {"message":"+$COUNT$ más","placeholders":{"COUNT":{"content":"$1"}}},
   "articleFewerKeywords": { "message":"Ver menos" },
   "backendPairCopyCommand": { "message":"Copiar comando" },
-  "backendPairCommandCopied": { "message":"Comando copiado." }
+  "backendPairCommandCopied": { "message":"Comando copiado." },
+  "forgetTitle": { "message":"Olvidar este artículo" },
+  "forgetButton": { "message":"Olvidar este artículo" },
+  "forgetNote": { "message":"BioVidGen guarda en esta computadora las frases del artículo que usa el mapa y el resumen. Se borran solas a los 90 días." },
+  "forgetDone": { "message":"Listo: se borró lo guardado de este artículo." },
+  "forgetFailed": { "message":"No se pudo borrar. Revisa que BioVidGen esté abierto." }
 }

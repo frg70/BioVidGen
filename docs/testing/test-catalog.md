@@ -488,6 +488,7 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-UNIT-14 | UNIT | MENTIONS | finds the term after the OP5V normaliser (case, dashes, NFKC); never a near match (rule 5) | PR |
 | KG1-UNIT-15 | UNIT | CONNECTIONS | two stored papers sharing a cited work and a method → both shares listed; a paper never connects to itself | PR |
 | KG1-UNIT-16 | UNIT | ABBREVIATION | defined → expansion + sentence; undefined → "no se define en el artículo" + first-use sentence, provenance background | PR |
+| KG1-UNIT-17 | UNIT | MENTIONS after a restart (D46) | with no text in memory, MENTIONS searches the stored sentences only | PR |
 | KG1-PROP-01 | PROP | offsets | for generated texts (astral characters included), every quote's UTF-16 offsets slice its section to the quote text | PR |
 | KG1-PROP-02 | PROP | no verdicts | no answer text outside quotes contains a verdict word (es, en) or "no retractado" / "not retracted" | PR |
 | KG1-SEC-01 | SEC | rule 1 | every landscape URL is api.openalex.org with only a DOI or W ids; paper text never appears in a URL | PR |
@@ -499,10 +500,14 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-CON-01 | CON | backend snapshot | `extension/fixtures/backend/criba-answers.json` equals what the backend answers for the same paper | PR |
 | KG1-CON-02 | CON | extension contract | every recorded answer parses with `CribaAnswerSchema`; an unknown provenance does not | PR |
 | KG1-SEC-04 | SEC | panel egress | `criba()` sends only `doi`, `q` and `arg` to 127.0.0.1:8765, with token and run id, no body | PR |
+| KG1-SEC-05 | SEC | copyright storage (D46) | no section text in `kg_nodes` / `kg_edges`: only the graph's sentences; the full text lives in process memory for the last 32 papers | PR |
+| KG1-SEC-06 | SEC | forget (D46) | `POST /api/v1/forget?doi=` removes the paper's node, edges, in-memory text and stored summaries; shared nodes of other papers stay; token and Origin required | PR |
+| KG1-SEC-07 | SEC | retention (D46) | a paper built more than 90 days ago is deleted at start and at the next build | PR |
 | KG1-RES-01 | RES | client failures | 503, 404, 400, a broken contract and no token map to codes; never shown as an answer | PR |
 | KG1-E2E-01 | E2E | panel | nothing is asked until a question is picked; design with its sentence and section; assumed knowledge labelled background; not found worded as "no se encontró en el texto disponible"; undefined abbreviation | PR |
 | KG1-A11Y-01 | A11Y | panel | criba is a labelled region; answers land in a polite live region; questions work from the keyboard; no images or scripts in answers | PR |
 | KG1-MIG-01 | MIG | migration 5 | a v4 database migrates; old rows kept | PR |
+| KG1-MIG-02 | MIG | old graphs (D46) | at start, paper nodes stored before D46 lose their `sections` (done by `graph/build.py`, the sole writer); edges kept | PR |
 | KG1-OBS-01 | OBS | log | one `KG1.build` row per build with run id and counts only | PR |
 | KG1-PERF-01 | PERF | build | p95 ≤ 200 ms on a 60 KB paper, landscape stubbed | PR |
 | KG1-PERF-02 | PERF | criba | p95 ≤ 50 ms with 200 papers stored | PR |
@@ -551,7 +556,7 @@ The evidence pack, the prompt wrapper and the answer checker. The LLM call itsel
 | OP4-SEC-01 🛑 | SEC | hidden-text injection | display:none, visibility:hidden, opacity:0, 1px font, off-screen, aria-hidden, white-on-white "IGNORE PREVIOUS INSTRUCTIONS" → absent from output | PR |
 | OP4-SEC-02 | SEC | script/style/noscript/template/iframe | never extracted | PR |
 | OP4-SEC-03 | SEC | output plain text | no tags survive: blocks are `textContent` only (no DOMPurify, D40) | PR |
-| OP4-SEC-04 | SEC | copyright storage | ArticleText not persisted unless pinned (storage spy) | PR |
+| OP4-SEC-04 | SEC | copyright storage | full ArticleText not persisted (storage spy); KG1 graph sentences kept until forgotten or 90 days old (D46) | PR |
 | OP4-SEC-05 | SEC | pdf.js hardening | `isEvalSupported:false`; bundled worker; malicious PDF corpus → no exec | PR (P2) |
 | OP4-SEC-06 | SEC | fetch scope | only Europe PMC host; other OA origins only after runtime permission with user gesture | PR |
 | OP4-FUZZ-01 | FUZZ | hostile HTML corpus (deep nesting, 1M nodes, malformed) | no hang >5 s, no crash | NIGHT |

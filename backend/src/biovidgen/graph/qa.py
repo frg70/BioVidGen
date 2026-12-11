@@ -101,7 +101,7 @@ def pack(db: Path, doi: str, question: str, budget: int) -> Pack | Code:
         row = c.execute("SELECT body FROM kg_nodes WHERE id = ?", (f"paper:{doi}",)).fetchone()
         if row is None:
             return "NOT_BUILT"
-        paper = json.loads(row[0])
+        # the paper node only marks the graph as built (D46: it holds no text)
         rows = c.execute("SELECT rel, dst, body FROM kg_edges WHERE paper = ? ORDER BY rowid", (doi,)).fetchall()
         edges = [(r, d, json.loads(b)) for r, d, b in rows]
         land = criba._field(c, edges) + criba._works(c, [d for r, d, _ in edges if r == "CITES"])[:MAX_WORKS]
@@ -117,7 +117,7 @@ def pack(db: Path, doi: str, question: str, budget: int) -> Pack | Code:
         if "quote" in body:
             add(body.get("kind") or KIND[rel], Quote.model_validate(body["quote"]))
     for t in terms:
-        for item in criba._mentions(paper["sections"], t):
+        for item in criba.mentions(db, doi, edges, t):
             add("mention", item.quote)  # type: ignore[arg-type]  # a mention always has its sentence
 
     def best(entry: tuple[list[str], Quote]) -> tuple[int, bool, int, int]:

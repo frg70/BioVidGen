@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from . import __version__
 from .config import Settings
 from .db import migrate
+from .graph import build as graph_store
 from .graph.build import GraphBuilder, abstract_text
 from .graph.criba import answer as criba_answer
 from .log import LogEntry, append, is_run_id, new_run_id
@@ -29,7 +30,7 @@ from .security import (
     load_or_create_token,
     token_matches,
 )
-from .summary import stub
+from .summary import stub, validate
 from .summary.contracts import ArticleText
 from .summary.validate import validate_and_store
 from .text.contracts import TextBlocks, TextSummary
@@ -50,6 +51,7 @@ def _now() -> str:
 def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
     migrate(settings.db_path)
     forget_old(settings.db_path, time.time())
+    graph_store.expire(settings.db_path, time.time())  # D46: graphs older than 90 days
     resolver = Resolver(settings.db_path, fetch=fetch)
     checker = StatusChecker(settings.db_path, fetch=fetch)
     graph = GraphBuilder(settings.db_path, fetch=fetch)
@@ -149,6 +151,15 @@ def create_app(settings: Settings, fetch: Fetch = http.fetch) -> FastAPI:
         if failed:
             return JSONResponse({"error": result}, status_code=422 if result == "ALL_SECTIONS_FAILED" else 500)
         return JSONResponse(result.model_dump(mode="json"))
+
+    @app.post("/api/v1/forget")
+    def forget(doi: str = "") -> JSONResponse:
+        """D46 "Olvidar este artículo": the paper's graph, its text in memory and every stored Summary of it."""
+        if not DOI.fullmatch(doi):
+            return JSONResponse({"error": "BAD_DOI"}, status_code=400)
+        graph_store.forget(settings.db_path, doi)
+        validate.forget(settings.db_path, doi)
+        return JSONResponse({"doi": doi, "forgotten": True})
 
     @app.get("/api/v1/criba")
     def criba(request: Request, doi: str = "", q: str = "", arg: str | None = None) -> JSONResponse:
