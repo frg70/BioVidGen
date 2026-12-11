@@ -103,16 +103,16 @@ Update this file at the end of every working session, in the same PR as the work
   - the title falls back to OpenAlex's when the page gives none; 6 keywords plus a toggle;
   - **question box**: `routeQuestion` (es/en cues) → a criba question, an acronym → ABBREVIATION, else MENTIONS of the key term. Free-form answers wait for ADR-0013;
   - **Mapa**: 7 criba questions → field path, SVG diagram (this paper; builds on, cited by, related, your articles), lists, adds and assumes. No new endpoint;
-  - checked by screenshots at 360 and 480 px; 208 unit tests, 38 e2e (incl. `vw1.spec.ts`). No axe run yet.
+  - checked by screenshots at 360 and 480 px; 208 unit tests, 38 e2e (incl. `vw1.spec.ts`).
 - 2026-12-10: with the machine less loaded, all timing tests passed again (unit 208/208, e2e 37/37 incl. OP4-PERF-01).
 - [x] **P0 exit run** (2026-12-10, `extension/scripts/p0-exit.ts`, live backend, headless Chromium, output kept outside the repo):
   - PLOS ONE, Frontiers, BMC (link.springer.com): 3/3 went detection → header → status → Resumir → export; 9.9–14.1 s per paper;
   - all 9 slots verified; the run caught the stub quoting subheadings ("Data source" glued to the sentence, then "Study design and participants" alone). Fixed: split on blank lines, and prefer a candidate that ends like a sentence (test OP5-UNIT-01 added). 9/9 quotes now real sentences;
   - spike numbers written into ADR-0007, 0009, 0010, 0011 (S2, S3, OP3, OP4, OP1 sample, exit run);
   - gates at that commit: backend pytest exit 0, ruff clean, extension lint and typecheck clean.
+- [x] **SYS-A11Y-01 axe** (2026-12-10; `@axe-core/playwright` 4.14.1, MPL-2.0, dev only, registered): `tests/e2e/a11y.spec.ts` runs WCAG 2.1 A/AA rules on the panel (pairing; paired with summary, criba answer, map and diagnostics open) and the options page. First run found 2 serious issues in the Mapa: the SVG was `role=img` around links (nested interactive) and the node links' `aria-label` did not contain their visible text. Fixed: `role=group`, name from content. Now 0 serious or critical; moderate and minor not asserted. Unit 208/208, e2e 39/39 (OP4-PERF-01 failed once under load, passed alone at p95 1.24 s).
 - [ ] **P0 exit, still open:**
   - spikes S1, S4, S5, S6, S7 not run; S1 and S5 block OP5 with a real provider (owner decisions: default provider, key move D35);
-  - no axe run on the panel;
   - owner decision: KG1 stores section text in `kg_nodes` while OP4-SEC-04 says ArticleText is not stored unless pinned.
 
 Human track, in parallel. It is on the critical path through ADR-0008.

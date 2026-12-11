@@ -18,4 +18,4 @@ One accent (teal `#0d6b66`), warm paper background, white cards, serif for the t
 ## Not yet
 - Free-form answers (ADR-0013, after OP5 with a real provider). The question box says so.
 - The plan's state machine with progress per section (P3, with real providers); "Mostrar de todos modos" for unverified text; provider badge; Revisar estado button.
-- An axe run in CI; keyboard pass done by hand only (see the memory entry for what was checked).
+- Keyboard pass done by hand only (SYS-A11Y-02). axe (SYS-A11Y-01) runs in e2e: `tests/e2e/a11y.spec.ts`; the map SVG is `role=group` so its links stay reachable, and node links take their name from their visible text.

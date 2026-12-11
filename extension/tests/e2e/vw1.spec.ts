@@ -46,13 +46,13 @@ test('VW1 question box and Mapa: typed words reach the right graph question; the
 
   const map = panel.getByRole('region', { name: 'Mapa del artículo' });
   await map.getByRole('button', { name: 'Dibujar el mapa' }).click();
-  await expect(map.getByRole('img')).toBeVisible();
-  await expect(map.getByRole('link', { name: 'Se apoya en: 2' })).toBeVisible();
-  await expect(map.getByRole('link', { name: 'Relacionados: 0' })).toBeVisible();
+  await expect(map.getByRole('group', { name: /^Mapa: / })).toBeVisible();
+  await expect(map.getByRole('link', { name: 'Se apoya en 2' })).toBeVisible();
+  await expect(map.getByRole('link', { name: 'Relacionados 0' })).toBeVisible();
   await expect(map.getByText(`Life Sciences › ${HOSTILE}`)).toBeVisible(); // text, not markup (SYS-SEC-20)
   await expect(map.locator('img')).toHaveCount(0);
 
-  await map.getByRole('link', { name: 'Lo citan: 2' }).click();
+  await map.getByRole('link', { name: 'Lo citan 2' }).click();
   const cited = map.locator('#map-CITED_BY');
   await expect(cited).toHaveAttribute('open', '');
   await expect(cited.getByRole('link', { name: '10.5555/w1' })).toBeVisible();

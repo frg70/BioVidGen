@@ -107,7 +107,7 @@ export function PaperMap({ doi, ask }: { doi: string; ask: Ask }) {
             </p>
           ) : null}
           {data.BUILDS_ON?.textSource === 'abstract_only' ? <p class="note">{t('cribaAbstractOnly')}</p> : null}
-          <svg viewBox="0 0 320 220" role="img" aria-labelledby="map-svg-title">
+          <svg viewBox="0 0 320 220" role="group" aria-labelledby="map-svg-title">
             <title id="map-svg-title">{t('mapSvgTitle', NODES.map((n) => `${t(n.label)} ${count(n.q)}`).join(', '))}</title>
             {NODES.map((n) => (
               <line key={n.q} class="edge" x1={160} y1={110} x2={n.x} y2={n.y} />
@@ -119,7 +119,7 @@ export function PaperMap({ doi, ask }: { doi: string; ask: Ask }) {
               </text>
             </g>
             {NODES.map((n) => (
-              <a key={n.q} class="node" href={`#map-${n.q}`} aria-label={`${t(n.label)}: ${count(n.q)}`} onClick={(e) => openGroup(e, `map-${n.q}`)}>
+              <a key={n.q} class="node" href={`#map-${n.q}`} onClick={(e) => openGroup(e, `map-${n.q}`)}>
                 <rect x={n.x - W / 2} y={n.y - H / 2} width={W} height={H} rx={6} />
                 <text x={n.x} y={n.y - 2} text-anchor="middle">
                   {t(n.label)}
