@@ -2,7 +2,9 @@ import { render } from 'preact';
 import { browser } from 'wxt/browser';
 import { createDefaultBackendClient, type BackendResult } from '../../src/backend/client';
 import { openDb, requestPersistence } from '../../src/core/db/index';
-import { createLogger, createMemorySink } from '../../src/core/log';
+import { createLogger, createMemorySink, type LogSink } from '../../src/core/log';
+import type { Env } from '../../src/core/diagnostics';
+import { Diagnostics } from './diagnostics';
 import { createDbLogSink } from '../../src/core/log-sink';
 import { createMessaging, type RuntimeLike } from '../../src/core/messaging';
 import { err, ok } from '../../src/core/result';
@@ -33,11 +35,18 @@ let lookupArticle: Lookup | null = null; // one function for the panel's life, s
 let checkStatus: Check | null = null;
 let askCriba: Ask | null = null;
 let summarise: Summarise | null = null;
+let logSink: LogSink | null = null; // VW5 reads it; set at boot
+const env = (): Env => ({
+  extension: browser.runtime.getManifest().version,
+  browser: (navigator.userAgent.match(/Chrom(?:e|ium)\/[\d.]+/) ?? ['unknown'])[0],
+  backend: backendView,
+});
 function draw() {
   if (!root) return;
   render(
     <PaperView state={panel} {...actions} lookup={backendView === 'paired' ? lookupArticle : null} check={backendView === 'paired' ? checkStatus : null} ask={backendView === 'paired' ? askCriba : null} summarise={backendView === 'paired' ? summarise : null}>
       <BackendStatus view={backendView} extensionId={browser.runtime.id} moveFocus={studentActed} {...backendActions} />
+      {logSink ? <Diagnostics logs={logSink.list} env={env} /> : null}
     </PaperView>,
     root,
   );
@@ -47,7 +56,8 @@ draw();
 async function boot() {
   const db = await openDb();
   if (db.ok) await requestPersistence();
-  const log = createLogger(db.ok ? createDbLogSink(db.value) : createMemorySink());
+  logSink = db.ok ? createDbLogSink(db.value) : createMemorySink();
+  const log = createLogger(logSink);
 
   const showBackend = async (op: string, call: (runId: ReturnType<typeof newRunId>) => Promise<BackendResult>) => {
     const runId = newRunId();
@@ -156,6 +166,7 @@ async function boot() {
     },
     { allow: 'content' },
   );
+  draw();
   await tracker.start();
 }
 void boot();

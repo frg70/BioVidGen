@@ -95,7 +95,10 @@ Update this file at the end of every working session, in the same PR as the work
 - [x] **OP13 Export, P0 default** on `feat/op4-acquire-text` (2026-12-10; D42: a string builder in the panel, no Mustache):
   - **Copiar hoja de lectura** after Resumir: Markdown to the clipboard, a download if the clipboard is refused. Status line from `statusView` (same as the chip). Unverified slots left out unless the student asks. Page and model text escaped;
   - 12 unit tests including a 200-run property (quotes survive escaping) and a snapshot; e2e clipboard and download; catalog OP13 15/28 (open: club template/VW4, pilot rows, nightly fuzz, INT-01 `[decide]`).
-- [ ] **Next:** VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel (owner: the panel needs a real design, a graph view and a question box).
+- [x] **VW5 Diagnostics** (2026-12-10): collapsed section in the panel; last 200 log entries, filter, copy as whitelisted JSON (no token or text possible); 4 unit + 1 e2e.
+- [x] **VW3 Options, basic** (2026-12-10): privacy table from the egress allowlist (SYS-SEC-05; a host without a row fails to compile); clear the extension's data with confirmation (stores + token). Providers and keys wait for OP5 (S1/S5, D35); backend data is cleared by deleting its folder (no endpoint).
+- 2026-12-10: timing tests (OP4-PERF-01, OP5V-PERF-01, OP5V-FUZZ-01) fail on this machine while CPU sits at 100% from processes outside the project (`weab`, VS Code, Firefox); they fail the same way on the previous commit. Not re-verified on an idle machine.
+- [ ] **Next:** VW1 Paper panel (owner: the panel needs a real design, a graph view and a question box; the spec has no graph view yet).
 - [ ] **P0 exit:**
   - one paper flows from detection to export on 3 publishers;
   - OP5V has 0 false accepts on the adversarial set;

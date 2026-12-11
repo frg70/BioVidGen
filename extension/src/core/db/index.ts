@@ -38,3 +38,9 @@ export async function requestPersistence(storage: Pick<StorageManager, 'persist'
     return false;
   }
 }
+
+/** VW3 "Borrar datos de la extensión": empties every store. The open connection stays usable. */
+export async function clearDb(db: DbHandle): Promise<void> {
+  const raw = unwrap(db);
+  await raw.transaction('rw', raw.tables, () => Promise.all(raw.tables.map((t) => t.clear())));
+}
