@@ -45,11 +45,15 @@ def parse(entries: list[str], links: list[list[str]] | None = None) -> list[Refe
     """Each entry: its number ("1." or "[1]", else its place in the list), DOI (printed, else its links'), first
     author's surname and year (the first year before the DOI, so digits inside a DOI never count). An entry with no
     number and no year is a link block ("View Article", "Google Scholar"), not a reference: its DOI goes to the
-    reference before it, if that one has none."""
+    reference before it, if that one has none. A block that is only a number ("1.") labels the entry after it."""
     out: list[Reference] = []
+    label: int | None = None
     for entry, dois in zip(entries, links or [[] for _ in entries], strict=True):
         m = _NUMBER.match(entry)
         rest = entry[m.end() :] if m else entry
+        if m and not rest.strip():
+            label = int(m[1] or m[2])
+            continue
         doi, at = _doi(rest)
         doi = doi or (dois[0].lower() if dois else None)
         year = _YEAR.search(rest[:at])
@@ -60,7 +64,8 @@ def parse(entries: list[str], links: list[list[str]] | None = None) -> list[Refe
         if len(out) == MAX_REFS:
             break
         name = _NAME.search(rest)
-        n = int(m[1] or m[2]) if m else len(out) + 1
+        n = int(m[1] or m[2]) if m else label or len(out) + 1
+        label = None
         author = _fold(name[0]) if name else None
         out.append(Reference(n=n, doi=doi, author=author, year=int(year[1]) if year else None))
     return out

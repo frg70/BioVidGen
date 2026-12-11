@@ -140,3 +140,31 @@ def test_kg2_unit_11_round_bracket_numbers() -> None:
     ]
     for none in ("Trials began (2015).", "HbA1c fell (95% CI 1.2-3.4).", "Patients (n = 5) left.", "Seen (99)."):
         assert rf.cited(none, got) == [], none
+
+
+def test_kg2_unit_12_number_label_blocks() -> None:
+    """KG2-UNIT-12 a block that is only a number ("1.", "[2]") labels the entry after it (Frontiers puts each number
+    in its own block, then the entry, then its links); it is not a reference itself. Blocks as the live page gave them
+    (2026-12-11)."""
+    entries = [
+        "1.",
+        "JoulaeiHMousaviSG. Health-related quality of life in people living with HIV. BioMed Res Int. (2021) 2021:9935175.",
+        "Pubmed Abstract",
+        "CrossRef ",
+        "Google Scholar",
+        "View reference in article",
+        "[2]",
+        "ArjunBYUnnikrishnanB. Factors influencing quality of life. J Int Assoc Provid AIDS Care (2015) 14:3. "
+        "10.1177/2325957415599213",
+        "Pubmed Abstract",
+    ]
+    links = [[], [], [], ["10.1155/2021/9935175"], [], [], [], [], []]
+    got = rf.parse(entries, links)
+    assert [(r.n, r.doi, r.year) for r in got] == [
+        (1, "10.1155/2021/9935175", 2021),
+        (2, "10.1177/2325957415599213", 2015),
+    ]
+    assert rf.cited("Quality of life depends on many factors (1, 2).", got) == [
+        "10.1155/2021/9935175",
+        "10.1177/2325957415599213",
+    ]
