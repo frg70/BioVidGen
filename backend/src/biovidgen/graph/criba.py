@@ -9,7 +9,7 @@ from typing import Literal
 
 from ..db import connect
 from ..summary.normaliser import Normalised, find_quote, normalize, normalize_with_map
-from .build import recent_text
+from .build import SECTIONS, recent_text
 from .contracts import CribaAnswer, Item, Quote, Source
 from .extract import ORDER, _Section
 
@@ -31,6 +31,7 @@ QUESTIONS = (
     "CITED_BY",
     "RELATED",
     "CONNECTIONS",
+    "SECTIONS",
 )
 NEEDS_ARG = {"ABBREVIATION", "MENTIONS"}
 FACT_KIND = {
@@ -118,7 +119,31 @@ def _items(c, db: Path, doi: str, paper: dict, edges: list, question: str, arg: 
         return _field(c, edges)
     if question in WORK_REL:
         return _works(c, [d for r, d, _ in edges if r == WORK_REL[question]])
+    if question == "SECTIONS":
+        return _sections(c, doi)
     return _connections(c, doi)
+
+
+def _sections(c, doi: str) -> list[Item]:
+    """ADR-0015: each section's sentences, in section order, once per section; prerequisite concepts as background."""
+    rows = c.execute(
+        "SELECT src, rel, dst, body FROM kg_edges WHERE paper = ? AND rel IN ('CONTAINS', 'NEEDS') ORDER BY rowid",
+        (doi,),
+    ).fetchall()
+    names = _labels(c, [d for _, r, d, _ in rows if r == "NEEDS"])
+    rank = {f"section:{doi}:{s}": i for i, s in enumerate(SECTIONS)}
+    items: list[Item] = []
+    seen: set[tuple[str, str, int]] = set()
+    for src, rel, dst, body in sorted(rows, key=lambda r: rank.get(r[0], len(SECTIONS))):  # stable: paper order
+        name = src.rpartition(":")[2]
+        if rel == "NEEDS":
+            items.append(Item(text=names.get(dst, dst), provenance="background", key=name))
+            continue
+        q = _q(json.loads(body))
+        if (name, q.section, q.start) not in seen:
+            seen.add((name, q.section, q.start))
+            items.append(Item(text=q.text, provenance="paper", key=name, quote=q))
+    return items
 
 
 def _labels(c, ids: list[str]) -> dict[str, str]:

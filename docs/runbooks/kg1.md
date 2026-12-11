@@ -84,5 +84,7 @@ Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py`, `
 - `forget` deletes the paper's own nodes (paper, sections, status); shared concept, author and keyword nodes stay.
 - The KGQ pack takes `CONTAINS` quotes like any graph node (kind `claim` for summary quotes).
 - Practice set, no summary, AI off (2026-12-11): methodology 11/11 papers, conclusions 11/11, prerequisites 11/11, main topic 10/11, results 0/11 (no KG1 rule feeds results; Resumir fills it). Prerequisites hold up to 30 sentences with undefined abbreviations each: noisy until OP5 call 1 adds topic concepts.
-- Not yet: prerequisite background sections, claim-to-claim links, the Mapa view of sections, the graph walk for KGQ (ADR-0015 questions). `mutation_run.py --unit kg1` has not been rerun on this code (nightly will).
+- Criba question `SECTIONS` lists them; the Mapa shows one collapsible group per section with content (sentences as quotes, prerequisite concepts labelled background).
+- `build()` passes the facts it just wrote to `link()` (no read back): link costs ~27 ms of a ~110 ms build when it reads them, KG1-PERF-01 (≤ 200 ms p95) failed once under load before this.
+- Not yet: prerequisite background sections, claim-to-claim links, the graph walk for KGQ (ADR-0015 questions). `mutation_run.py --unit kg1` has not been rerun on this code (nightly will).
 

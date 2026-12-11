@@ -290,6 +290,7 @@ Append as you find them, one line each, with the date.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
+- 2026-12-11 (f): SECTIONS criba question and Mapa section groups (KG1-UNIT-23, VW1 e2e); build passes its facts to link (link ~27 ms when it reads them back).
 - 2026-12-11 (e): ADR-0015 increment 1 built test-first (red 5 → green): sections, contained sentences, concepts, authors, keywords, status; Resumir relinks. Backend 2,044.
 - 2026-12-11 (d): Owner: the graph structure asked for was never built. ADR-0015 Proposed (sections, linked claims, prerequisite concepts), four questions open. Built OP5 call 1 test-first (red 4 → green): main topic and prerequisites, panel block. Backend 2,038, unit 213, e2e 48.
 - 2026-12-11 (c): Pairing pushed (`906538e`); security review of the Origin check matched ADR-0014's written trade-off, no change. OP11 batch 1 rerun 28/30 verified (2 notReported). Gold v0 drafted; recall finding; question-term map built test-first (red 2 → green). Owner asked "why not an LLM search"; options given, decision open.

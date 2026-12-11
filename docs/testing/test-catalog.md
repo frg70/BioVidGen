@@ -497,6 +497,7 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-UNIT-20 | UNIT | authors, keywords, status | BY author and TAGGED keyword (OP3 cache, shared nodes), HAS_STATUS to one status node (latest OP12 check) | PR |
 | KG1-UNIT-21 | UNIT | pack reads sections | a summary quote no KG1 rule found reaches the KGQ pack as a `claim` node | PR |
 | KG1-UNIT-22 | INT | Resumir links | Resumir on a built paper rewrites its sections (KG1.link row, sizes only); on an unbuilt paper builds nothing | PR |
+| KG1-UNIT-23 | UNIT | SECTIONS question | each section's sentences in section order, once per section, keyed by section, with quotes; prerequisite concepts as background items; the Mapa shows one group per section (VW1 e2e) | PR |
 | KG1-PROP-01 | PROP | offsets | for generated texts (astral characters included), every quote's UTF-16 offsets slice its section to the quote text | PR |
 | KG1-PROP-02 | PROP | no verdicts | no answer text outside quotes contains a verdict word (es, en) or "no retractado" / "not retracted" | PR |
 | KG1-SEC-01 | SEC | rule 1 | every landscape URL is api.openalex.org with only a DOI or W ids; paper text never appears in a URL | PR |

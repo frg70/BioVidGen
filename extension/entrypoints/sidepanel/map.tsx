@@ -4,7 +4,9 @@ import { t, type MessageKey } from '../../src/core/i18n';
 import type { Ask } from './criba';
 
 type Loaded = Partial<Record<CribaQuestion, CribaAnswer>>;
-const ASKED: CribaQuestion[] = ['FIELD', 'BUILDS_ON', 'CITED_BY', 'RELATED', 'CONNECTIONS', 'CONTRIBUTION', 'ASSUMED'];
+const ASKED: CribaQuestion[] = ['FIELD', 'BUILDS_ON', 'CITED_BY', 'RELATED', 'CONNECTIONS', 'CONTRIBUTION', 'ASSUMED', 'SECTIONS'];
+// ADR-0015: the paper's own sections, in reading order.
+const SECTION_NAMES = ['main_topic', 'prerequisites', 'methodology', 'results', 'conclusions'] as const;
 
 // Satellite nodes around "this paper", in reading order (left: what it stands on, right: who builds on it).
 const NODES: { q: CribaQuestion; x: number; y: number; label: MessageKey }[] = [
@@ -135,6 +137,18 @@ export function PaperMap({ doi, ask }: { doi: string; ask: Ask }) {
           ))}
           <Group id="map-CONTRIBUTION" title={t('mapContributes')} answer={data.CONTRIBUTION} quotes />
           <Group id="map-ASSUMED" title={t('mapAssumes')} answer={data.ASSUMED} quotes />
+          {data.SECTIONS ? (
+            <>
+              <h4>{t('mapSections')}</h4>
+              {SECTION_NAMES.map((name) => {
+                const sections = data.SECTIONS as CribaAnswer;
+                const answer = { ...sections, items: sections.items.filter((i) => i.key === name) };
+                return answer.items.length ? (
+                  <Group key={name} id={`map-section-${name}`} title={t(`mapSection_${name}` as MessageKey)} answer={answer} quotes />
+                ) : null;
+              })}
+            </>
+          ) : null}
           <p class="note">{t('cribaLandscape')}</p>
         </>
       ) : null}

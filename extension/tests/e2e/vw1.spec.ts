@@ -27,6 +27,11 @@ test('VW1 question box and Mapa: typed words reach the right graph question; the
   for (const q of ['RELATED', 'CONNECTIONS']) backend.cribas.set(`${DOI}|${q}`, answer(q, []));
   backend.cribas.set(`${DOI}|CONTRIBUTION`, { ...CRIBA.GAP, question: 'CONTRIBUTION', doi: DOI });
   backend.cribas.set(`${DOI}|ASSUMED`, { ...CRIBA.ASSUMED, doi: DOI });
+  const sentence = 'We conducted a randomised controlled trial.';
+  backend.cribas.set(`${DOI}|SECTIONS`, answer('SECTIONS', [
+    { text: sentence, provenance: 'paper', key: 'methodology', quote: { section: 'methods', start: 0, end: sentence.length, text: sentence }, source: null },
+    { text: HOSTILE, provenance: 'background', key: 'prerequisites', quote: null, source: null },
+  ]));
 
   await serviceWorker.evaluate(async (token) => {
     const chrome = (globalThis as unknown as { chrome: { storage: { local: { set(items: object): Promise<void> } } } }).chrome;
@@ -57,6 +62,16 @@ test('VW1 question box and Mapa: typed words reach the right graph question; the
   await expect(cited).toHaveAttribute('open', '');
   await expect(cited.getByRole('link', { name: '10.5555/w1' })).toBeVisible();
 
+  // ADR-0015 sections: one group per section that has content, sentences as quotes, prerequisites labelled background.
+  const methods = map.locator('#map-section-methodology');
+  await methods.getByText('Metodología (1)').click();
+  await expect(methods.locator('blockquote')).toHaveText(sentence);
+  const prereq = map.locator('#map-section-prerequisites');
+  await prereq.getByText('Conocimiento previo (1)').click();
+  await expect(prereq).toContainText(HOSTILE); // text, not markup
+  await expect(prereq).toContainText('Conocimiento previo, no del artículo');
+  await expect(map.locator('#map-section-results')).toHaveCount(0);
+
   const criba_ = egress.filter((r) => new URL(r.url).pathname === '/api/v1/criba').map((r) => new URL(r.url).searchParams.get('q'));
-  expect(criba_.slice(1).sort()).toEqual(['ASSUMED', 'BUILDS_ON', 'CITED_BY', 'CONNECTIONS', 'CONTRIBUTION', 'FIELD', 'RELATED']);
+  expect(criba_.slice(1).sort()).toEqual(['ASSUMED', 'BUILDS_ON', 'CITED_BY', 'CONNECTIONS', 'CONTRIBUTION', 'FIELD', 'RELATED', 'SECTIONS']);
 });

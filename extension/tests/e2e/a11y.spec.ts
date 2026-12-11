@@ -59,6 +59,10 @@ function seed(sites: Map<string, string>, backend: Backend): void {
   backend.cribas.set(`${DOI}|SAMPLE`, answer('SAMPLE', CRIBA.DESIGN));
   backend.cribas.set(`${DOI}|CONTRIBUTION`, answer('CONTRIBUTION', CRIBA.GAP));
   backend.cribas.set(`${DOI}|ASSUMED`, answer('ASSUMED', CRIBA.ASSUMED));
+  backend.cribas.set(`${DOI}|SECTIONS`, answer('SECTIONS', { ...CRIBA.BUILDS_ON, items: [
+    { text: QUOTE, provenance: 'paper', key: 'methodology', quote: { section: 'methods', start: 0, end: QUOTE.length, text: QUOTE }, source: null },
+    { text: 'Adherencia terapéutica', provenance: 'background', key: 'prerequisites', quote: null, source: null },
+  ] }));
 }
 
 /** Pairs the extension, (re)loads the panel and opens the paper in another tab. */
@@ -86,6 +90,8 @@ async function useEverything(panel: Page): Promise<void> {
   const map = panel.getByRole('region', { name: 'Mapa del artículo' });
   await map.getByRole('button', { name: 'Dibujar el mapa' }).click();
   await expect(map.getByRole('group', { name: /^Mapa: / })).toBeVisible();
+  await map.locator('#map-section-methodology > summary').click(); // ADR-0015 section groups are checked open
+  await map.locator('#map-section-prerequisites > summary').click();
   await panel.getByRole('button', { name: 'Olvidar este artículo' }).click();
   await expect(panel.getByRole('region', { name: 'Olvidar este artículo' }).getByRole('status')).toHaveText('Listo: se borró lo guardado de este artículo.');
   await panel.locator('details.diagnostics > summary').click();
@@ -106,6 +112,8 @@ test('SYS-A11Y-01 axe: the panel (pairing, and fully used) and the options page 
   sites,
   backend,
 }) => {
+  // Two full axe scans plus every panel section: ~25 s on an idle machine, 50 s under load (2026-12-11). Time only.
+  test.setTimeout(90_000);
   seed(sites, backend);
 
   const panel = await context.newPage();

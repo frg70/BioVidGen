@@ -114,7 +114,7 @@ class GraphBuilder:
         try:
             expire(self._db, self._now())
             _write(self._db, doi, nodes, edges)
-            linked = self.link(doi)
+            linked = self.link(doi, facts=[(r, d, b) for _, r, d, b in edges])  # just written: no read back
             _remember(self._db, doi, {name: s.text for name, s in article.sections.items()})
         except sqlite3.Error:
             saved = False
@@ -146,18 +146,26 @@ class GraphBuilder:
         )
         return summary
 
-    def link(self, doi: str, run_id: str | None = None) -> dict[str, int]:
+    def link(
+        self, doi: str, run_id: str | None = None, facts: list[tuple[str, str, dict]] | None = None
+    ) -> dict[str, int]:
         """Rewrites the paper's sections (ADR-0015 increment 1) from the stores as they are now: KG1 facts, the latest
         Summary, the OP3 cache and the latest status. Called after a build and after Resumir. No LLM, no network."""
+        marks = ",".join("?" * len(LINK_RELS))
         with connect(self._db) as c:
             if c.execute("SELECT 1 FROM kg_nodes WHERE id = ?", (f"paper:{doi}",)).fetchone() is None:
                 return {}
-            marks = ",".join("?" * len(LINK_RELS))
-            rows = c.execute(
-                f"SELECT rel, dst, body FROM kg_edges WHERE paper = ? AND rel NOT IN ({marks}) ORDER BY rowid",  # noqa: S608 (marks is only "?,?…")
-                (doi, *LINK_RELS),
-            ).fetchall()
-        nodes, edges = _sections(doi, [(r, d, json.loads(b)) for r, d, b in rows], self._db)
+            rows = (
+                []
+                if facts is not None
+                else c.execute(
+                    f"SELECT rel, dst, body FROM kg_edges WHERE paper = ? AND rel NOT IN ({marks}) ORDER BY rowid",  # noqa: S608 (marks is only "?,?…")
+                    (doi, *LINK_RELS),
+                ).fetchall()
+            )
+        if facts is None:
+            facts = [(r, d, json.loads(b)) for r, d, b in rows]
+        nodes, edges = _sections(doi, facts, self._db)
         with connect(self._db) as c:  # one transaction: readers never see a paper without its sections
             c.execute(f"DELETE FROM kg_edges WHERE paper = ? AND rel IN ({marks})", (doi, *LINK_RELS))  # noqa: S608
             c.executemany("DELETE FROM kg_nodes WHERE id = ?", [(i,) for i in _own(doi)[1:]])

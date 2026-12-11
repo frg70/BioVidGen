@@ -157,3 +157,25 @@ def test_kg1_unit_22_resumir_links_sections(settings, token) -> None:
     with connect(settings.db_path) as c:
         got = c.execute("SELECT body FROM kg_nodes WHERE id = ?", (f"section:{PAGE_DOI}:results",)).fetchone()
     assert got and json.loads(got[0])["status"] in ("verified", "no_verificado")
+
+
+def test_kg1_unit_23_sections_question(db: Path) -> None:
+    """KG1-UNIT-23 the SECTIONS criba question lists each section's sentences in section order (main topic,
+    prerequisites, methodology, results, conclusions), each sentence once per section, keyed by section, with its
+    quote; prerequisite concepts come as background items (rule 10)."""
+    from biovidgen.graph.criba import answer
+
+    builder = GraphBuilder(db, fetch=OpenAlex())
+    builder.build(article(), new_run_id())
+    summarise(db)
+    builder.link(DOI, new_run_id())
+    a = answer(db, DOI, "SECTIONS", None)
+    assert not isinstance(a, str) and not a.notFound
+    keys = [i.key for i in a.items]
+    order = ["main_topic", "prerequisites", "methodology", "results", "conclusions"]
+    assert keys == sorted(keys, key=order.index) and {"methodology", "results", "conclusions"} <= set(keys)
+    paper = [i for i in a.items if i.provenance == "paper"]
+    assert all(i.quote and i.text == i.quote.text and i.text in SECTIONS[i.quote.section] for i in paper)
+    spans = [(i.key, i.quote.section, i.quote.start) for i in paper if i.quote]
+    assert len(spans) == len(set(spans))
+    assert [i.text for i in a.items if i.provenance == "background"] == INTRO["prerequisiteTopics"]
