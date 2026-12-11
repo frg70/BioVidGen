@@ -242,14 +242,19 @@ def _mentions(sections: dict[str, str], term: str) -> list[Item]:
     return items
 
 
+_MARKS = ",".join("?" * len(SHARED))
+# Read from indexes only (kg_edges_dst covers dst, rel, paper, src): table lookups doubled its time (2026-12-11).
+CONNECTIONS_SQL = f"""SELECT b.paper, a.rel, a.dst FROM kg_edges a
+    JOIN kg_edges b ON b.dst = a.dst AND b.rel IN ({_MARKS})
+    WHERE a.paper = ? AND a.src = ? AND a.rel IN ({_MARKS}) AND b.paper != ? AND b.src = 'paper:' || b.paper"""  # noqa: S608 (only ? placeholders)
+
+
+def connections_args(doi: str) -> tuple[str, ...]:
+    return (*SHARED, doi, f"paper:{doi}", *SHARED, doi)
+
+
 def _connections(c, doi: str) -> list[Item]:
-    rels = tuple(SHARED)
-    marks = ",".join("?" * len(rels))
-    rows = c.execute(
-        f"""SELECT b.paper, a.rel, a.dst FROM kg_edges a JOIN kg_edges b ON b.dst = a.dst AND b.rel IN ({marks})
-            WHERE a.paper = ? AND a.src = ? AND a.rel IN ({marks}) AND b.paper != ? AND b.src = 'paper:' || b.paper""",  # noqa: S608 (only ? placeholders)
-        (*rels, doi, f"paper:{doi}", *rels, doi),
-    ).fetchall()
+    rows = c.execute(CONNECTIONS_SQL, connections_args(doi)).fetchall()
     shared: dict[str, dict[str, str]] = {}
     for other, rel, dst in rows:
         shared.setdefault(other, {})[dst] = SHARED[rel]

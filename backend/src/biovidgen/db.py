@@ -65,6 +65,11 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX kg_edges_dst ON kg_edges(dst, rel);
     """,
+    # 6: kg_edges_dst also covers paper and src, so criba CONNECTIONS never reads the table (KG1-PERF-03).
+    """
+    DROP INDEX kg_edges_dst;
+    CREATE INDEX kg_edges_dst ON kg_edges(dst, rel, paper, src);
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

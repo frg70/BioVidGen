@@ -110,11 +110,11 @@ class GraphBuilder:
         land, calls = self._landscape(doi)
         nodes, edges = _graph(article, got, land, self._now())
         saved = True
-        linked: dict[str, int] = {}
         try:
             expire(self._db, self._now())
-            _write(self._db, doi, nodes, edges)
-            linked = self.link(doi, facts=[(r, d, b) for _, r, d, b in edges])  # just written: no read back
+            snodes, sedges = _sections(doi, [(r, d, b) for _, r, d, b in edges], self._db)
+            edges += sedges
+            _write(self._db, doi, nodes + snodes, edges)  # one transaction with its sections, as link() does
             _remember(self._db, doi, {name: s.text for name, s in article.sections.items()})
         except sqlite3.Error:
             saved = False
@@ -139,33 +139,26 @@ class GraphBuilder:
                     "defined": len(got.defined),
                     "assumed": len(got.assumed_abbreviations),
                     "landscape_ok": int(land is not None),
-                    "edges": len(edges) + linked.get("edges", 0),
+                    "edges": len(edges),
                     "calls": calls,
                 },
             ),
         )
         return summary
 
-    def link(
-        self, doi: str, run_id: str | None = None, facts: list[tuple[str, str, dict]] | None = None
-    ) -> dict[str, int]:
+    def link(self, doi: str, run_id: str | None = None) -> dict[str, int]:
         """Rewrites the paper's sections (ADR-0015 increment 1) from the stores as they are now: KG1 facts, the latest
-        Summary, the OP3 cache and the latest status. Called after a build and after Resumir. No LLM, no network."""
+        Summary, the OP3 cache and the latest status. Called after Resumir (build writes them itself). No LLM, no
+        network."""
         marks = ",".join("?" * len(LINK_RELS))
         with connect(self._db) as c:
             if c.execute("SELECT 1 FROM kg_nodes WHERE id = ?", (f"paper:{doi}",)).fetchone() is None:
                 return {}
-            rows = (
-                []
-                if facts is not None
-                else c.execute(
-                    f"SELECT rel, dst, body FROM kg_edges WHERE paper = ? AND rel NOT IN ({marks}) ORDER BY rowid",  # noqa: S608 (marks is only "?,?…")
-                    (doi, *LINK_RELS),
-                ).fetchall()
-            )
-        if facts is None:
-            facts = [(r, d, json.loads(b)) for r, d, b in rows]
-        nodes, edges = _sections(doi, facts, self._db)
+            rows = c.execute(
+                f"SELECT rel, dst, body FROM kg_edges WHERE paper = ? AND rel NOT IN ({marks}) ORDER BY rowid",  # noqa: S608 (marks is only "?,?…")
+                (doi, *LINK_RELS),
+            ).fetchall()
+        nodes, edges = _sections(doi, [(r, d, json.loads(b)) for r, d, b in rows], self._db)
         with connect(self._db) as c:  # one transaction: readers never see a paper without its sections
             c.execute(f"DELETE FROM kg_edges WHERE paper = ? AND rel IN ({marks})", (doi, *LINK_RELS))  # noqa: S608
             c.executemany("DELETE FROM kg_nodes WHERE id = ?", [(i,) for i in _own(doi)[1:]])
@@ -325,6 +318,7 @@ def _sections(doi: str, facts: list[tuple[str, str, dict]], db: Path) -> tuple[l
 def _write(db: Path, doi: str, nodes: list[Node], edges: list[Edge]) -> None:
     with connect(db) as c:
         c.execute("DELETE FROM kg_edges WHERE paper = ?", (doi,))
+        c.executemany("DELETE FROM kg_nodes WHERE id = ?", [(i,) for i in _own(doi)[1:]])
         _insert(c, doi, nodes, edges)
 
 

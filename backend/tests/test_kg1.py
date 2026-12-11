@@ -25,7 +25,7 @@ from biovidgen.graph import extract as ex
 from biovidgen.graph import landscape as ls
 from biovidgen.graph.build import GraphBuilder
 from biovidgen.graph.contracts import CribaAnswer
-from biovidgen.graph.criba import QUESTIONS, answer
+from biovidgen.graph.criba import CONNECTIONS_SQL, QUESTIONS, answer, connections_args
 from biovidgen.log import new_run_id, recent
 from biovidgen.scholarly import http as oh
 from biovidgen.summary.contracts import ArticleText
@@ -874,6 +874,15 @@ def test_kg1_perf_02_criba(db: Path) -> None:
             times.append(time.perf_counter() - t)
     times.sort()
     assert times[int(len(times) * 0.95) - 1] <= 0.05, times[-5:]
+
+
+def test_kg1_perf_03_connections_plan(db: Path) -> None:
+    """KG1-PERF-03 CONNECTIONS reads kg_edges through covering indexes only, so its cost does not grow with the table."""
+    GraphBuilder(db, fetch=OpenAlex(down=True)).build(article(), new_run_id())
+    with connect(db) as c:
+        plan = [r[3] for r in c.execute("EXPLAIN QUERY PLAN " + CONNECTIONS_SQL, connections_args(DOI))]
+    assert len(plan) == 2, plan
+    assert all("COVERING INDEX" in step for step in plan), plan
 
 
 def stored_text(db: Path) -> str:

@@ -48,7 +48,7 @@ The domain logic is in the two subpackages.
   - The constants `CORS_HEADERS`, `PUBLIC_PATHS` (`/health`), `TOKEN_FILE` and `TOKEN_RE`.
 - `db.py`
   - `connect(path)` is a context manager that makes one transaction.
-  - `migrate(path)`, the `MIGRATIONS` list and `SCHEMA_VERSION` (5: logs, summaries, articles, status_checks, kg_nodes, kg_edges).
+  - `migrate(path)`, the `MIGRATIONS` list and `SCHEMA_VERSION` (6: logs, summaries, articles, status_checks, kg_nodes, kg_edges; 6 widens the kg_edges_dst index).
   - Tables: `logs`, `summaries`, `articles` and `status_checks`.
 - `log.py`
   - `LogEntry`, `append(db, entry)` and `recent(db, limit)`.

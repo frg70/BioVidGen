@@ -521,6 +521,7 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-OBS-01 | OBS | log | one `KG1.build` row per build with run id and counts only | PR |
 | KG1-PERF-01 | PERF | build | p95 ≤ 200 ms on a 60 KB paper, landscape stubbed | PR |
 | KG1-PERF-02 | PERF | criba | p95 ≤ 50 ms with 200 papers stored | PR |
+| KG1-PERF-03 | PERF | criba | CONNECTIONS reads `kg_edges` through covering indexes only (query plan), so its cost does not grow with section edges | PR |
 
 ### KGQ · Free-form criba questions (backend + panel; ADR-0013, added 2026-12-10, LLM call 2026-12-11)
 The evidence pack, the prompt wrapper, the answer checker, the one provider call (`qa.ask`), the route `POST /api/v1/criba/free` and the panel's AI button.
