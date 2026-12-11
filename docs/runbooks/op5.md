@@ -34,7 +34,7 @@
 ## Live runs
 - 2026-12-10, NVIDIA, three P0 exit papers, switch on: 3/3 to export; 60–86 s of model time each; OP5V verified 3/9 slots (all conclusions). Held back: summary numbers no quote carries (6 slots), quotes over 400 characters (2), one quote not in the text. The first run that evening had 3 empty slots; the second none. Raising the share is a prompt change (OP5-HUM-01, QFB review) measured on the gold set, not a looser OP5V (rule 5).
 
-- 2026-12-11, NVIDIA, prompt `section.v2.txt` (quotes 20–300 characters, numbers written as in the quote; QFB review pending, OP5-HUM-01): three runs, verified 6/9, 5/9, 6/9. OP5V rejected no quote in any of them (v1: 9 rejections). Slots now fail because the model answers empty (1–2 per paper) or a call fails; OP5-RES-05 asks an empty draft once more. Run 3 also had one summary number held back by the numbers rule reading "HEI-2015" as minus 2015 (open question for OP5V's owner; not loosened, rule 5).
+- 2026-12-11, NVIDIA, prompt `section.v2.txt` (quotes 20–300 characters, numbers written as in the quote; QFB review pending, OP5-HUM-01): three runs, verified 6/9, 5/9, 6/9. OP5V rejected no quote in any of them (v1: 9 rejections). Slots now fail because the model answers empty (1–2 per paper) or a call fails; OP5-RES-05 asks an empty draft once more. Run 3 also had one summary number (2015, from the "HEI-2015" index name) held back because none of the slot's accepted quotes contained it. The numbers rule reads "HEI-2015" as 2015 (checked 2026-12-11), so this is the model choosing quotes, not OP5V.
 - Model time grew with v2: 140–280 s per paper (v1: 60–86 s).
 
 ## Not done
