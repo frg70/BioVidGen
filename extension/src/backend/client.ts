@@ -196,6 +196,25 @@ export function createBackendClient(http: Http, tokens: TokenStore) {
       const token = await storedToken();
       return token === null ? err('UNPAIRED') : authorise(token, runId);
     },
+    /**
+     * ADR-0014 B: asks the backend for its token. It answers only this extension's Origin (and not at all with
+     * BIOVIDGEN_PAIRING=manual). The token is stored only once the backend accepts it, like a pasted one.
+     */
+    async autoPair(runId: RunId): Promise<BackendResult> {
+      const got = await http.post(`${BASE}/api/v1/pair`, '', { ...once, headers: { 'X-BVG-Run-Id': runId } });
+      if (!got.ok) return err(got.code === 'NETWORK' ? 'BACKEND_OFF' : 'UNPAIRED');
+      let answer: unknown;
+      try {
+        answer = await got.value.json();
+      } catch {
+        return err('UNPAIRED');
+      }
+      const token = (answer as { token?: unknown } | null)?.token;
+      if (typeof token !== 'string' || !TOKEN.test(token)) return err('UNPAIRED');
+      const accepted = await authorise(token, runId);
+      if (accepted.ok) await tokens.set(token);
+      return accepted;
+    },
     /** Stores the token only once the backend has accepted it, so a typo never replaces a working one. */
     async pair(raw: string, runId: RunId): Promise<BackendResult> {
       const token = raw.trim();

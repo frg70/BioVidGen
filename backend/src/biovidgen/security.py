@@ -15,6 +15,7 @@ from .config import Settings
 TOKEN_FILE = "token"  # noqa: S105 (a file name, not a secret)
 TOKEN_RE = re.compile(r"[0-9a-f]{64}")
 PUBLIC_PATHS = frozenset({"/health"})  # liveness only; reveals nothing but the version
+PAIR_PATH = "/api/v1/pair"  # ADR-0014 B: no token, but only an allowed extension Origin (checked in app.guard)
 
 
 def load_or_create_token(data_dir: Path) -> str:

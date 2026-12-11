@@ -201,7 +201,7 @@ Format: fact (date, source).
 | 0010 | **Accepted** 2026-11-05 | One local Python backend (FastAPI + SQLite, 127.0.0.1) shared by the extension (thin client) and a local web app. Amends 0006. |
 | 0012 | **Accepted** 2026-12-10 | Paper knowledge graph (Mapa + Criba): rules + OpenAlex ids, 16 fixed questions (option A). |
 | 0013 | **Accepted** 2026-12-10 | Free-form criba questions by the LLM over one evidence pack of graph nodes (section is a node attribute, no per-section cap; provider budget only), claims checked by OP5V. Amends rule 7. LLM call built 2026-12-11 behind the AI switch; gold set still needed. |
-| 0014 | **Decided** 2026-12-10: keep manual pairing | Automatic pairing (Origin-gated route), one-click page and native messaging compared; owner kept copying until the installer (native messaging). The card now copies a Windows+R command that opens the token in Notepad. |
+| 0014 | **Decided B** 2026-12-11: automatic pairing | Owner first kept copying (2026-12-10), then asked for automatic pairing. `POST /api/v1/pair` answers the token only to an allowed extension Origin; `BIOVIDGEN_PAIRING=manual` for shared computers; the card stays as fallback. Native messaging with the installer later. |
 | 0001, 0002 | Superseded by 0006 | |
 | 0005 | Withdrawn | |
 
@@ -287,6 +287,7 @@ Append as you find them, one line each, with the date.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 
 ## Session log
+- 2026-12-11 (b): Owner asked for automatic pairing → ADR-0014 B built test-first (red 3 → green; BE0-SEC-11, BE1-UNIT-08, BE1-E2E-04; BE1-SEC-03 now lists the bodyless pair call). Owner: S5 closed on NVIDIA (no other keys); gold set, blind test and OP11 batch 1 to be drafted by the agent and approved by the owner.
 - 2026-12-11: Owner pointed at the NVIDIA key. Prompt v2 measured live (3/9 → 6/9, 0 OP5V rejections); empty-answer retry (RES-05); ADR-0013 LLM call built test-first (red 25 → green), first live free-form answers. History rewrite of `3ae4949` still awaits the owner.
 - 2026-12-10 (d): Owner accepted ADR-0008 (AI hidden by default) and asked for a live run on NVIDIA from `.env`. Built the switch and D47 test-first (red 4 → green); probed NVIDIA structured output live; two live runs, 3/9 slots verified, failures are OP5V number and length rules.
 - 2026-12-10 (c): Spike OP4 H1/H2 recorded; OP5 stub, OP13 export, VW5, VW3 and VW1 built; ADR-0014 (owner kept manual pairing, copy-command added). P0 exit run 3/3 on real pages after fixing the stub's subheading quotes.

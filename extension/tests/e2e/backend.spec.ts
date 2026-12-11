@@ -75,7 +75,7 @@ test('BE1-E2E-03 paper detection and manual DOI keep working while the backend i
   await expect(panel.getByLabel('¿Conoces el DOI? Escríbelo o pégalo aquí')).toBeVisible();
 });
 
-test('BE1-SEC-03 SYS-SEC-01 SYS-SEC-02 the backend receives two fixed addresses and nothing about the page', async ({ context, extensionId, backend, egress, pages }) => {
+test('BE1-SEC-03 SYS-SEC-01 SYS-SEC-02 the backend receives three fixed addresses and nothing about the page', async ({ context, extensionId, backend, egress, pages }) => {
   backend.state = 'on';
   backend.token = TOKEN;
   const articles = syntheticArticles(2);
@@ -92,7 +92,25 @@ test('BE1-SEC-03 SYS-SEC-01 SYS-SEC-02 the backend receives two fixed addresses 
   }
   const toBackend = egress.filter((r) => new URL(r.url).host === '127.0.0.1:8765');
   expect(toBackend.length).toBeGreaterThan(0);
-  expect([...new Set(toBackend.map((r) => `${r.method} ${new URL(r.url).pathname}${new URL(r.url).search}`))].sort()).toEqual(['GET /api/v1/status', 'GET /health']);
+  expect([...new Set(toBackend.map((r) => `${r.method} ${new URL(r.url).pathname}${new URL(r.url).search}`))].sort()).toEqual(['GET /api/v1/status', 'GET /health', 'POST /api/v1/pair']); // pair: ADR-0014 B, no body
   expect(toBackend.every((r) => !r.postData)).toBe(true);
   expect(checkEgress(egress, { extensionOrigin: `chrome-extension://${extensionId}`, fixtureHosts: [FIXTURE_HOST] })).toEqual([]);
+});
+
+test('BE1-E2E-04 automatic pairing (ADR-0014 B): with no token the panel asks the backend and connects with no card', async ({ context, extensionId, serviceWorker, backend, egress }) => {
+  backend.state = 'on';
+  backend.token = TOKEN;
+  backend.pairing = 'auto';
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panel.getByRole('status').first()).toHaveText('Conectado a BioVidGen en esta computadora.');
+  await expect(panel.getByLabel('Código de enlace')).toHaveCount(0);
+  const stored = await serviceWorker.evaluate(async () => {
+    const chrome = (globalThis as unknown as { chrome: { storage: { local: { get(k: string): Promise<Record<string, unknown>> } } } }).chrome;
+    return (await chrome.storage.local.get('backendToken')).backendToken;
+  });
+  expect(stored).toBe(TOKEN);
+  const pair = egress.filter((r) => new URL(r.url).pathname === '/api/v1/pair');
+  expect(pair.map((r) => r.method)).toEqual(['POST']);
+  expect(pair.every((r) => !r.url.includes(TOKEN))).toBe(true);
 });

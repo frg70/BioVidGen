@@ -33,6 +33,9 @@ export interface BackendStub {
   /** ADR-0013 bodies received on POST /api/v1/criba/free; answered with `free` when set, else 409 AI_OFF. */
   freeAsked: unknown[];
   free?: unknown;
+  /** ADR-0014 B: `auto` answers POST /api/v1/pair with the token; otherwise 403 PAIRING_MANUAL (the default, so
+   * the pairing card shows). */
+  pairing?: 'auto';
   /** D46 DOIs received on POST /api/v1/forget. */
   forgotten: string[];
   /** D45 bodies received on POST /api/v1/provider/key; a key is "set" after the first. */
@@ -51,6 +54,10 @@ async function answerAsBackend(route: Route, backend: BackendStub): Promise<void
   if (backend.state === 'origin-refused' && headers.origin !== undefined) return route.abort('failed');
   const path = new URL(request.url()).pathname;
   if (path === '/health') return route.fulfill({ status: 200, json: { ok: true, version: '0.1.0' } });
+  if (path === '/api/v1/pair' && request.method() === 'POST') {
+    const ours = headers.origin?.startsWith('chrome-extension://') === true;
+    return backend.pairing === 'auto' && ours ? route.fulfill({ status: 200, json: { token: backend.token } }) : route.fulfill({ status: 403, json: { error: 'PAIRING_MANUAL' } });
+  }
   if (headers['x-bvg-token'] !== backend.token) return route.fulfill({ status: 401, json: { error: 'UNAUTHORIZED' } });
   if (path === '/api/v1/article') {
     const found = backend.articles.get(new URL(request.url()).searchParams.get('doi') ?? '');

@@ -28,6 +28,7 @@ class Settings:
     extension_ids: tuple[str, ...] = ()
     max_body_bytes: int = 1_000_000  # ~1 MB: one paper's text with headroom (OP4 caps text at 200k chars)
     llm_provider: str = "openrouter"  # D44 default; D47 adds "nvidia"
+    pairing: str = "auto"  # ADR-0014 B; "manual" on shared or lab computers
 
     def __post_init__(self) -> None:
         if self.host != LOOPBACK:
@@ -35,6 +36,8 @@ class Settings:
         bad = [i for i in self.extension_ids if not EXTENSION_ID.fullmatch(i)]
         if bad:
             raise ValueError(f"invalid Chrome extension id: {bad}")
+        if self.pairing not in ("auto", "manual"):
+            raise ValueError(f"BIOVIDGEN_PAIRING must be auto or manual, not {self.pairing!r}")
         from .summary.llm import PROVIDERS
 
         if self.llm_provider not in PROVIDERS:
@@ -52,4 +55,5 @@ class Settings:
             port=int(os.environ.get("BIOVIDGEN_PORT", DEFAULT_PORT)),
             extension_ids=ids,
             llm_provider=os.environ.get("BIOVIDGEN_LLM_PROVIDER") or "openrouter",
+            pairing=os.environ.get("BIOVIDGEN_PAIRING") or "auto",
         )

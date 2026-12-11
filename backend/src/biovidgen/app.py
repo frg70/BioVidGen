@@ -28,6 +28,7 @@ from .scholarly.check import StatusChecker
 from .scholarly.resolve import Fetch, Resolver, forget_old
 from .security import (
     CORS_HEADERS,
+    PAIR_PATH,
     PUBLIC_PATHS,
     allowed_hosts,
     allowed_origins,
@@ -90,9 +91,21 @@ def create_app(
 
     hosts = allowed_hosts(settings)
     origins = allowed_origins(settings)
+    extension_origins = frozenset(o for o in origins if o.startswith("chrome-extension://"))
 
     # No docs: Swagger UI loads assets from a CDN (egress) and widens the surface (BE0-SEC-09).
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.post(PAIR_PATH)
+    def pair(request: Request) -> JSONResponse:
+        """ADR-0014 B: the allowed extension pairs itself (the guard let only its Origin through). Logged, never the
+        token; off with BIOVIDGEN_PAIRING=manual."""
+        if settings.pairing == "manual":
+            return JSONResponse({"error": "PAIRING_MANUAL"}, status_code=403)
+        with contextlib.suppress(sqlite3.Error):
+            append(settings.db_path, LogEntry(at=_now(), run_id=request.state.run_id, op="BE0.pair", outcome="ok",
+                   error_code=None, duration_ms=0, sizes={}))  # fmt: skip
+        return JSONResponse({"token": token})
 
     @app.get("/health")
     def health() -> dict[str, object]:
@@ -298,6 +311,10 @@ def create_app(
                 return 400, "BAD_REQUEST"
             if int(length) > settings.max_body_bytes:
                 return 413, "BODY_TOO_LARGE"
+        if request.url.path == PAIR_PATH and request.method == "POST":
+            # ADR-0014 B: the token goes only to an allowed extension; a missing Origin, a web page or the backend's
+            # own web-app origin never gets it. The Host and Origin checks above already ran.
+            return None if origin is not None and origin in extension_origins else (403, "FORBIDDEN_ORIGIN")
         if request.url.path not in PUBLIC_PATHS and not token_matches(request.headers.get("x-bvg-token"), token):
             return 401, "UNAUTHORIZED"
         return None

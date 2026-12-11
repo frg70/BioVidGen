@@ -1,6 +1,6 @@
 # ADR-0014: Pair the extension with the local backend automatically
 
-Status: **Decided: A, keep copying** (owner, 2026-12-10). B and C are not built. The copy step was made easier instead: a button copies a Windows+R command that opens the token in Notepad. Revisit with the installer (option D).
+Status: **Decided: B, automatic pairing** (owner, 2026-12-11: "can you make it add automatically instead of the user having to put it in?"). Built: `POST /api/v1/pair`, `BIOVIDGEN_PAIRING=manual` to turn it off on shared or lab computers, the panel pairs itself when it has no token or its token is refused; the pairing card stays as the fallback. Earlier: A, keep copying (owner, 2026-12-10), with a button that copies a Windows+R command to open the token in Notepad. Revisit with the installer (option D).
 
 ## Context
 To pair today, the student opens `%LOCALAPPDATA%\BioVidGen\token` in File Explorer, copies 64 characters and pastes them into the panel. On 2026-12-10 the owner saw this live and asked for pairing to be automatic and easy for ordinary students.

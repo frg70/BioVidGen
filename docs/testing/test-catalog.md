@@ -201,6 +201,7 @@ Tests live in `backend/tests/`. Each test's docstring starts with its ID, which 
 | BE0-SEC-08 🛑 | licence gate | runtime MIT/BSD/Apache-2.0/ISC/PSF-2.0; dev adds MPL-2.0; GPL family/unknown fail; real environment passes | PR |
 | BE0-SEC-09 | no docs | `/docs`, `/redoc`, `/openapi.json` absent (Swagger UI would load CDN assets); no `Server` header | PR |
 | BE0-SEC-10 🛑 | runtime closure | no httpx/requests/urllib3/certifi at runtime (stdlib urllib only); no telemetry SDK; `src/` imports none of them | PR |
+| BE0-SEC-11 🛑 | automatic pairing (ADR-0014 B) | `POST /api/v1/pair` answers the token only to an allowed `chrome-extension://` Origin on the right Host; web origin, the backend's own origin, missing Origin, `null`, another extension id, wrong Host → 403 and no token; `BIOVIDGEN_PAIRING=manual` → 403 `PAIRING_MANUAL`; unknown value refuses start; every other route still needs the token; pairing logged without the token | PR |
 | BE0-UNIT-01 | health | `{ok, version}` only | PR |
 | BE0-UNIT-02 | SQLite | WAL, foreign keys, `user_version` = schema version; migrations idempotent | PR |
 | BE0-UNIT-03 | settings | env vars `BIOVIDGEN_DATA_DIR`, `_PORT`, `_EXTENSION_IDS`; defaults loopback, 8765, per-user data dir | PR |
@@ -217,12 +218,14 @@ Tests live in `backend/tests/`. Each test's docstring starts with its ID, which 
 | BE1-UNIT-05 | stale token | 401 → `TOKEN_REJECTED` | PR |
 | BE1-UNIT-06 | pairing | stored only after acceptance; whitespace dropped; malformed input sends nothing; a refused token does not replace a stored one | PR |
 | BE1-UNIT-07 | another program on the port | HTML, wrong shape or 404 on `/health` → `BACKEND_OFF`; token never sent | PR |
+| BE1-UNIT-08 | automatic pairing | `autoPair` posts without a token; stores the answered token only after `/api/v1/status` accepts it; refused, malformed or rejected token → nothing stored | PR |
 | BE1-SEC-01 🛑 | token not exposed | token absent from every result and log entry | PR |
 | BE1-SEC-02 🛑 | one host | only `http://127.0.0.1:8765`, no credentials or body; https, other ports, `localhost`, userinfo refused | PR |
-| BE1-SEC-03 🛑 | nothing about the page | with articles open: only `GET /health` and `GET /api/v1/status`, no body | PR |
+| BE1-SEC-03 🛑 | nothing about the page | with articles open: only `GET /health`, `GET /api/v1/status` and `POST /api/v1/pair` (ADR-0014 B), no body | PR |
 | BE1-E2E-01 | pairing flow | off → retry → field → bad input → refused → accepted → survives reload; token not left in the page | PR |
 | BE1-E2E-02 | refused Origin in the panel | names the exact `BIOVIDGEN_EXTENSION_IDS` value | PR |
 | BE1-E2E-03 | detection without a backend | with the backend off, the panel still works and offers manual DOI | PR |
+| BE1-E2E-04 | automatic pairing | backend on with pairing auto, no stored token → panel says connected without showing the pairing card; token stored; one bodyless `POST /api/v1/pair` | PR |
 | BE1-A11Y-01 | keyboard | pairing by keyboard; focus follows the student's action and stays on retry; opening the panel takes no focus | PR |
 
 ---

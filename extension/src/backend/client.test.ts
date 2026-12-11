@@ -35,7 +35,7 @@ type Call = { url: string; init: RequestInit };
 
 /** Answers like the real backend: refuses a CORS fetch when `origin` is off, and checks the token. */
 function setup(
-  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response; cribaBody?: () => Response; textBody?: () => Response; keyBody?: () => Response } = {},
+  opts: { off?: boolean; originRefused?: boolean; stored?: unknown; validToken?: string; healthBody?: () => Response; articleBody?: () => Response; checkBody?: () => Response; cribaBody?: () => Response; textBody?: () => Response; keyBody?: () => Response; pairBody?: () => Response } = {},
 ) {
   const calls: Call[] = [];
   const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -46,6 +46,7 @@ function setup(
     if (init.mode === 'no-cors') return Response.error();
     if (opts.originRefused) throw new TypeError('Failed to fetch');
     if (url === HEALTH) return opts.healthBody?.() ?? json({ ok: true, version: '0.1.0' });
+    if (url === 'http://127.0.0.1:8765/api/v1/pair') return opts.pairBody?.() ?? json({ error: 'PAIRING_MANUAL' }, 403);
     const token = new Headers(init.headers).get('X-BVG-Token');
     if (token !== (opts.validToken ?? TOKEN)) return json({ error: 'UNAUTHORIZED' }, 401);
     if (url.startsWith(ARTICLE)) return opts.articleBody?.() ?? json(PLOS);
@@ -105,6 +106,21 @@ describe('backend client: states', () => {
       expect(code(await client.check(newRunId())), String(stored)).toBe('UNPAIRED');
       expect(calls.map((c) => c.url)).toEqual([HEALTH]);
     }
+  });
+
+  it('BE1-UNIT-08 autoPair() asks the backend for the token (ADR-0014 B) and stores it only once it is accepted', async () => {
+    const { client, calls, stored } = setup({ pairBody: () => json({ token: TOKEN }) });
+    expect(code(await client.autoPair(newRunId()))).toBe('ok');
+    expect(stored()).toBe(TOKEN);
+    expect(calls.map((c) => [c.url, c.init.method ?? 'GET'])).toEqual([['http://127.0.0.1:8765/api/v1/pair', 'POST'], [STATUS, 'GET']]);
+    expect(new Headers(calls[0]?.init.headers).get('X-BVG-Token')).toBeNull();
+    // refused (manual pairing), malformed, or a token the backend then rejects: nothing stored, the card stays
+    for (const pairBody of [() => json({ error: 'PAIRING_MANUAL' }, 403), () => json({ token: 'short' }), () => json({ token: OTHER })]) {
+      const s = setup({ pairBody });
+      expect(code(await s.client.autoPair(newRunId()))).not.toBe('ok');
+      expect(s.stored()).toBeUndefined();
+    }
+    expect(code(await setup({ off: true }).client.autoPair(newRunId()))).toBe('BACKEND_OFF');
   });
 
   it('BE1-UNIT-04 a stored good token is paired; the token goes to the API, not to the public health check', async () => {

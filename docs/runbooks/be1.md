@@ -24,6 +24,12 @@ Code: `extension/src/backend/client.ts`, `extension/entrypoints/sidepanel/backen
 
 The backend can only run on port 8765 for the extension. With another `BIOVIDGEN_PORT`, the panel says "no está en marcha".
 
+## Automatic pairing (ADR-0014 B, 2026-12-11)
+- When the panel has no token, or the backend refuses the one it has, it posts to `/api/v1/pair` once. The backend answers the token only to an allowed `chrome-extension://<id>` Origin on `127.0.0.1:8765`; the panel stores it after `/api/v1/status` accepts it and shows "Conectado". No click.
+- Shared or lab computers (several OS users): start the backend with `BIOVIDGEN_PAIRING=manual`. Another user's program could forge the extension's Origin; with `manual` the route answers 403 `PAIRING_MANUAL` and the pairing card appears as before.
+- Each pairing is a `BE0.pair` log row (run id, no token).
+- Still manual until the installer: starting the backend and listing the extension id in `BIOVIDGEN_EXTENSION_IDS`.
+
 ## The token is a secret
 - Never paste it into an issue, log or chat.
 - It is stored in `chrome.storage.local` under `backendToken`.

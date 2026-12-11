@@ -146,16 +146,24 @@ async function boot() {
       void log.op(runId, `OP13.export.default.${outcome}`, async () => (outcome === 'NO_STATUS' ? err('NO_STATUS') : ok(undefined)));
     },
   };
+  // ADR-0014 B: with no token, or one the backend no longer accepts, the panel asks the backend to pair it. If the
+  // backend refuses (BIOVIDGEN_PAIRING=manual), the pairing card shows as before.
+  const checkOrPair = async (runId: ReturnType<typeof newRunId>): Promise<BackendResult> => {
+    const now = await backend.check(runId);
+    if (now.ok || (now.code !== 'UNPAIRED' && now.code !== 'TOKEN_REJECTED')) return now;
+    const paired = await backend.autoPair(runId);
+    return paired.ok ? paired : now;
+  };
   backendActions = {
     onRetry: () => {
       studentActed = true;
       backendView = 'checking';
       draw();
-      void showBackend('backend.check', backend.check);
+      void showBackend('backend.check', checkOrPair);
     },
     onPair: (token) => void showBackend('backend.pair', (runId) => backend.pair(token, runId)),
   };
-  void showBackend('backend.check', backend.check);
+  void showBackend('backend.check', checkOrPair);
 
   const tabs: TabsLike = {
     activeTabId: async () => (await browser.tabs.query({ active: true, currentWindow: true }))[0]?.id,
