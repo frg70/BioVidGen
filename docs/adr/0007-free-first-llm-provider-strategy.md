@@ -26,4 +26,6 @@ Spikes show no provider reaches the agreement gate on student hardware; a free t
 
 ## Spike results (P0, 2026-12-10)
 - **S2 passed** (2026-11-05). Chromium 156 headless and Google Chrome 156 headed: the extension page and service worker reach `http://127.0.0.1` with no host permission and no prompt. A public page gets Chrome's local-network permission bubble. `OLLAMA_ORIGINS` was not tested.
-- **S1 (Gemini Nano) and S5 (free-tier quotas and `json_schema`) are not run.** Until they are, the default provider stays undecided, and OP5 runs as the P0 stub: deterministic drafts, no model call, quotes verified by OP5V. A live run on 3 publishers verified 9 of 9 stub quotes.
+- **S1 partial (2026-12-10):** Chrome 158 has the built-in AI APIs, but `LanguageModel.availability()` is `unavailable` on the dev machine (15.9 GB RAM, 4 cores, 2 GB VRAM). Nano cannot be the only path.
+- **S5 from docs (2026-12-10; live calls need a key):** Gemini free tier lists Mexico but uses content to improve Google products; Groq offers strict `json_schema` on gpt-oss models (base 30 RPM, 1K RPD, 8K TPM); OpenRouter `:free` allows 50 requests a day (1000 after 10 credits). Numbers in memory.md.
+- **S1 Spanish quality and S5 live quotas are not run.** Until they are, the default provider stays undecided, and OP5 runs as the P0 stub: deterministic drafts, no model call, quotes verified by OP5V. A live run on 3 publishers verified 9 of 9 stub quotes.
