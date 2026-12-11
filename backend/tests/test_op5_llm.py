@@ -338,8 +338,25 @@ def test_op5_obs_02_counts_tell_cut_from_empty() -> None:
     body = {"choices": [{"message": {"content": json.dumps(empty)}, "finish_reason": "length"}],
             "usage": {"completion_tokens": 4096}}  # fmt: skip
     cut = Answer(200, "application/json", json.dumps(body).encode(), None)
-    _, counts = settle(Provider(cut))
-    assert counts["tokens"] == 4096 and counts["cut"] == 1 and counts["empty"] == 1 and counts["sections_ok"] == 3
+    _, counts = settle(Provider(cut, cut))  # an empty draft is asked once more (OP5-RES-05): empty both times
+    assert counts["tokens"] == 8192 and counts["cut"] == 2 and counts["empty"] == 1 and counts["sections_ok"] == 3
+
+
+def test_op5_res_05_empty_draft_asked_again() -> None:
+    """OP5-RES-05 an empty draft (no summary, no quote, not notReported; live 2026-12-11: 3 of 9 slots on prompt v2)
+    is asked once more on the same model; a second empty answer stays empty, with no third call."""
+    empty = reply({"summaryEs": "", "evidence": [], "notReported": False})
+    drafts, counts = settle(Provider(empty))
+    assert counts["empty"] == 0 and counts["calls"] == 4 and drafts["sections"][0]["evidence"]
+    llm.reset()  # the draft cache would answer the next two cases
+    drafts, counts = settle(Provider(empty, empty))
+    assert counts["empty"] == 1 and counts["calls"] == 4 and not drafts["sections"][0]["evidence"]
+    drafts, counts = settle(Provider())  # the two good drafts come from the cache; the empty one is asked again
+    assert counts["calls"] == 1 and drafts["sections"][0]["evidence"]
+    gone = reply({"summaryEs": "", "evidence": [], "notReported": True})
+    llm.reset()
+    _, counts = settle(Provider(gone))
+    assert counts["calls"] == 3  # notReported is an answer, not an empty one
 
 
 def test_op5_con_01_recorded_provider_answer_still_parses() -> None:

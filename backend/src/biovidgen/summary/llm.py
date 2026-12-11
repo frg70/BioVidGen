@@ -58,7 +58,7 @@ NUMERIC = re.compile(r"\d|%|\bp\s*[<=>]")
 # ponytail: per-process state; a restart clears both. (key -> (draft, model)); breaker counters.
 _CACHE: dict[tuple, tuple[dict, str]] = {}
 _BREAKER = {"fails": 0, "open_until": 0.0}
-SYSTEM = files(__package__).joinpath("prompts/section.v1.txt").read_text("utf-8")
+SYSTEM = files(__package__).joinpath("prompts/section.v2.txt").read_text("utf-8")
 PROMPT_HASH = hashlib.sha256(SYSTEM.encode()).hexdigest()[:16]
 DESIGNS = [
     "ensayo clínico aleatorizado",
@@ -163,6 +163,10 @@ def _parse(
     return draft.model_dump(exclude_none=True), content, None
 
 
+def _empty(draft: dict) -> bool:
+    return not draft.get("summaryEs") and not draft.get("evidence") and not draft.get("notReported")
+
+
 def drafts(
     text: ArticleText,
     key: str,
@@ -236,6 +240,9 @@ def drafts(
                     },
                 ]
                 draft, _, _ = _parse(ask(repair), slot, coverage, counts)
+            if draft is not None and _empty(draft):  # OP5-RES-05: one more ask (live: empty answers)
+                again, _, _ = _parse(ask(messages), slot, coverage, counts)
+                draft = again if again is not None else draft
             if draft is not None or content is not None:  # the model answered: no fallback for a bad answer
                 _BREAKER["fails"] = 0
                 used = model
@@ -244,16 +251,11 @@ def drafts(
             if _BREAKER["fails"] >= BREAKER_FAILS:
                 _BREAKER.update(fails=0, open_until=clock() + BREAKER_REST_S)
                 break
-        if draft is not None:
+        if draft is not None and not _empty(draft):  # an empty draft is not kept: the next Resumir asks again
             if len(_CACHE) >= CACHE_MAX:
                 _CACHE.pop(next(iter(_CACHE)))
             _CACHE[cache_key] = (draft, used)
-        if (
-            draft is not None
-            and not draft.get("summaryEs")
-            and not draft.get("evidence")
-            and not draft.get("notReported")
-        ):
+        if draft is not None and _empty(draft):
             counts["empty"] += 1
         out.append(draft if draft is not None else {"section": slot})
         counts["sections_ok" if draft is not None else "sections_failed"] += 1
