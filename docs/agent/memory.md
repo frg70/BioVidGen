@@ -82,7 +82,11 @@ Update this file at the end of every working session, in the same PR as the work
   - security review (2026-12-10) found clip-path, `clip`, text-indent, zero-size overflow, scale(0), escaped-from-clip and low-alpha text unhandled, and a post after navigation: all fixed with tests;
   - also fixed: log durations used `time.monotonic` (15.6 ms ticks on Windows), now `perf_counter`;
   - **owner to decide:** KG1 stores section text in `kg_nodes` while OP4-SEC-04 says ArticleText is not stored unless pinned.
-- [ ] **Next:** OP4 spike (H1/H2, open-access publishers, headless) → OP5 stub → OP13 Export.
+  - spike H1/H2 (2026-12-10, 50 OA articles from 5 journals, headless, checked against Europe PMC JATS):
+    - publisher pages: usable 76% of all pages (95% of those that loaded), boundaries 93%;
+    - PMC: usable 96%, boundaries 97%;
+    - both pass. MDPI answered HTTP 403 to every headless load, so it is untested.
+- [ ] **Next:** OP5 stub → OP13 Export.
 - [ ] VW5 Diagnostics → VW3 Options (basic) → VW1 Paper panel skeleton.
 - [ ] **P0 exit:**
   - one paper flows from detection to export on 3 publishers;
@@ -243,6 +247,7 @@ Append as you find them, one line each, with the date.
 - 2026-12-10: OP5V-PERF-01 ran at p95 218-243 ms (usual 40-56) with VS Code, Firefox and Docker busy; KG1-PERF-01/02 failed with it. Compare in one process before calling a regression.
 - 2026-12-10: Windows `time.monotonic()` is GetTickCount64 (15.6 ms): durations of fast operations log 0 ms. Use `time.perf_counter()` for durations.
 - 2026-12-10: `getComputedStyle` property reads cost ~1-2 µs each in Chromium; on a 60k-node page they dominate a DOM walk. Read each style once, and layout only where an element can move.
+- 2026-12-10: MDPI (Akamai) answers headless Chromium with a 403 "Access Denied" page that has text; a spike that does not check the status scores the error page (first OP4 score read H2 74%, really 93%).
 - 2026-12-10: Playwright `click()` can add ~2 s of actionability waiting on the first click in a busy panel; time product paths from `element.click()` via `evaluate`.
 - 2026-12-05: `urllib.request.build_opener()` builds a new TLS context each call; on Windows loading the certificate store takes ~0.6 s. Share one `ssl.SSLContext` (`http._tls`).
 

@@ -38,4 +38,8 @@ Edit `headings.json`, bump `version`, run `uv run pytest tests/test_op4.py`. OP4
 
 ## Open
 - OP4-SEC-04 says ArticleText is not stored unless pinned; KG1 stores section text in `kg_nodes` (the paper node body). Owner to decide.
-- Spike H1/H2 on open-access publishers: not run yet.
+- Spike H1/H2 (2026-12-10, 50 OA articles, headless), both pass:
+  - Publisher route: usable 76% of all pages (95% of pages that loaded), boundaries 93%.
+  - PMC route: usable 96%, boundaries 97%.
+  - MDPI blocks headless loads with HTTP 403, so its publisher pages are untested.
+  - Numbers are in plan §2. To rerun: `uv run python scripts/spike_op4.py pick <dir>`, then `npx tsx scripts/spike-op4.ts <dir>` (from `extension/`), then `… score <dir>`. Keep `<dir>` outside the repo.

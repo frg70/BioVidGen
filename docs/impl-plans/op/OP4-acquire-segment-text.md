@@ -23,6 +23,15 @@ Phase P0 (DOM + Readability + headings) → P2 (Europe PMC JATS, pdf.js, structu
 | H3 JATS (Europe PMC) gives ≥95% boundary accuracy when available | lower | 20 PMC OA articles | fixtures | ≥95% | treat JATS as equal to DOM |
 | H4 Structured abstracts (BACKGROUND/METHODS/RESULTS/CONCLUSIONS) exist in ≥40% of abstract-only cases | <40% | 50 PubMed abstracts | count | ≥40% | abstract-only mode shows abstract as single section |
 
+**Spike result (2026-12-10, `backend/scripts/spike_op4.py` + `extension/scripts/spike-op4.ts`, headless Chromium 156, es-MX).** 50 open-access research articles from 2024, 10 each from PLoS One, Front Public Health, Nutrients (MDPI), BMC Public Health and Sci Rep. Each article was loaded twice: once at the publisher (via doi.org) and once at PMC. The production `readPageText` + `segment` ran on both pages. Boundaries were checked against the article's own JATS from Europe PMC: the first and last 40 letters of each section, plus whether the next section's opening leaks in. This differs from the plan's protocol (30 pages labelled by people).
+
+| Route | H1 usable (≥70%) | H2 boundaries (≥85%) |
+|---|---|---|
+| Publisher | 38/50 = 76% of all pages (38/40 = 95% of the pages that loaded) **pass** | 178/192 = 93% **pass** |
+| PMC | 48/50 = 96% **pass** | 233/240 = 97% **pass** |
+
+MDPI refused all 10 headless loads (HTTP 403, Akamai "Access Denied"), as ScienceDirect and medRxiv did in OP1. Its pages count against H1 but carry no boundaries, so MDPI's publisher pages are **not measured**. On PMC, MDPI articles scored 47/48. The remaining misses are single sections: a Discussion that runs into the next heading, the end of Results, or a section absent from the page. The adapt rules are not triggered. H3 and H4 were not run.
+
 ## 3. Security tests
 - Identity: content-script part (DOM read) + side-panel part (Europe PMC fetch, pdf.js). Grants: C/R ArticleText. Outbound: `www.ebi.ac.uk` (Europe PMC) only in P0–P2; other OA origins only via runtime optional permission (spec delta D2).
 - Tests: (1) **hidden text**: fixture page with `display:none`, `visibility:hidden`, `aria-hidden`, `opacity:0`, 1px font, off-screen absolute, white-on-white text containing "IGNORE PREVIOUS INSTRUCTIONS" → none of it in output (uses `checkVisibility({checkOpacity:true, checkVisibilityCSS:true})` + size/off-screen check; white-on-white handled by contrast check of computed colour vs background where cheap, else documented gap). (2) Output is plain text only (no HTML tags survive; DOMPurify on Readability HTML, then `textContent`). (3) `<script>`, `<style>`, `<noscript>`, `<template>` content never extracted. (4) Size caps: >200k chars → truncated with `truncated:true`. (5) ArticleText never written to IndexedDB unless `pinned` (storage spy test). (6) pdf.js runs with `isEvalSupported:false` and worker from extension bundle (no remote worker).
