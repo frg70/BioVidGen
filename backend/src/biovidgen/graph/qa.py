@@ -15,6 +15,7 @@ import random
 import re
 import secrets
 import time
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Literal
@@ -89,9 +90,20 @@ class Answer(_Model):
 ANSWER_SCHEMA = Answer.model_json_schema()
 
 
+# Spanish stem -> English words. ponytail: a prefix scan over ~170 stems per word; a trie if it grows.
+_QT = Path(__file__).parent / "question_terms.json"
+QUESTION_TERMS: dict[str, list[str]] = json.loads(_QT.read_text("utf-8"))["es"]
+
+
+def _fold(word: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", word) if not unicodedata.combining(c))
+
+
 def _terms(question: str) -> list[str]:
+    """The question's own words (4+ letters), then the English words its Spanish words map to."""
     words = re.findall(r"\w{4,}", normalize(question))
-    return list(dict.fromkeys(words))
+    english = [e for w in words for stem, en in QUESTION_TERMS.items() if _fold(w).startswith(stem) for e in en]
+    return list(dict.fromkeys(words + english))
 
 
 def _hits(terms: list[str], text: str) -> int:

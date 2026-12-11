@@ -534,6 +534,8 @@ The evidence pack, the prompt wrapper, the answer checker, the one provider call
 | KGQ-UNIT-07 | UNIT | route | `POST /api/v1/criba/free`: question in the JSON body; without `ai=1` or a key → 409 `AI_OFF`, no call; answer is a criba answer with question `FREE`; the log holds sizes, never the question | PR |
 | KGQ-UNIT-08 | UNIT | client | `askFree` posts `{question}` to `127.0.0.1:8765` with `doi` and `ai=1` in the URL, never the question | PR |
 | KGQ-UNIT-09 | E2E | panel | the AI button shows only with AI on (ADR-0008); the page text goes first; the answer renders as text with the AI note | PR |
+| KGQ-UNIT-10 | UNIT | Spanish questions | Spanish question words, with or without accents, add the English words of `question_terms.json`; a results sentence only an English term reaches enters the pack; an unmapped word stays as typed | PR |
+| KGQ-CFG-01 | CFG | question terms file | stems lowercase, unaccented, 4+ letters, unique; each maps to a non-empty list of lowercase English words | PR |
 | KGQ-SEC-04 | SEC | injection suite | 21 planted instructions, in the paper and in the question, each answered by 12 obedient outputs: no forged delimiter, no hidden character reaches the model, no verdict, fake quote, unknown node, number without its quote, extra field or URL gets through | PR |
 
 ### OP4 · Acquire & segment text (DETERMINISTIC)

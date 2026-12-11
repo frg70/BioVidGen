@@ -308,3 +308,33 @@ def test_kgq_unit_03_quote_size_bounds() -> None:
         ),
     )
     assert isinstance(out, list) and [i.text for i in out] == ["Exacto.", "Sigue después."]
+
+
+def test_kgq_unit_10_spanish_question_terms(built: Path) -> None:
+    """KGQ-UNIT-10 students ask in Spanish about English papers: the pack maps Spanish question words, with or without
+    accents, to English words, so a results sentence that only an English term reaches gets into the pack."""
+    rose = "Adherence rose to 78% in the reminder group."
+    assert not any(rose in n.quote.text for n in make(built, "¿Cuánto cambió?").nodes)  # only the term brings it
+    for q in ("¿Cuánto cambió la adherencia?", "cuanto cambio la ADHERENCIA"):
+        assert any(rose in n.quote.text for n in make(built, q).nodes), q
+    assert {"adherence", "consent", "excluded", "funding"} <= set(
+        qa._terms("adherencia, consentimiento, ¿excluyeron?, financiamiento")
+    )
+    assert qa._terms("¿Qué hicieron?") == ["hicieron"]  # an unmapped word stays as typed
+
+
+def test_kgq_cfg_01_question_terms_file() -> None:
+    """KGQ-CFG-01 question_terms.json: Spanish stems are lowercase, unaccented, at least 4 letters (the length `_terms`
+    reads), and map to non-empty lists of lowercase English words; no stem repeats."""
+
+    def unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        keys = [k for k, _ in pairs]
+        assert len(keys) == len(set(keys)), sorted(k for k in keys if keys.count(k) > 1)
+        return dict(pairs)
+
+    path = Path(qa.__file__).parent / "question_terms.json"
+    stems = json.loads(path.read_text("utf-8"), object_pairs_hook=unique)["es"]
+    assert stems, "empty map"
+    for stem, words in stems.items():
+        assert stem.isascii() and stem.isalpha() and stem == stem.lower() and len(stem) >= 4, stem
+        assert words and all(w == w.lower() and w.strip() == w and w for w in words), stem
