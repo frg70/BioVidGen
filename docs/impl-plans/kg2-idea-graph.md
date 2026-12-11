@@ -1,0 +1,26 @@
+# KG2: the idea graph (ADR-0015, owner-confirmed 2026-12-11)
+
+The owner: "The papers are references where the concept was first present and later used, so when you are scanning to paper you are basically scanning through a set of ideas, which add a new idea to the whole graph." Confirmed as the structure on 2026-12-11 ("Yes, build it").
+
+## Model
+
+- **Idea**: one statement of knowledge, shared across papers. It keeps the verbatim sentence it was read from (OP5V checks it).
+- **Paper `USES` idea**: the paper relies on an idea present before. **Paper `ADDS` idea**: what the paper contributes.
+- **Idea `PRESENT_IN` reference** (a work, by DOI), with that work's year. The earliest is where the idea was first present.
+- **Added idea `BUILDS_ON` used idea.**
+- **Background** of a paper = the ideas it uses, then what those build on, each with its references. **Contribution** = the ideas it adds.
+
+## Increments (each ships on its own and can be reverted)
+
+| # | What ships | How it is verified | Rollback |
+|---|---|---|---|
+| 1 | OP4 keeps the reference list as identifiers (`ArticleText.references`: number, DOI, first author, year); `text/references.cited(sentence, refs)` resolves "[4]", "[3, 5]", "[4–6]", "(Smith et al., 2020)", "Smith et al. (2020)" to DOIs. No AI | KG2-UNIT-01, -02 | Drop the field (optional, default empty) |
+| 2 | Ideas per section: one AI call per section (rule 7 as it stands), each idea with its verbatim sentence (OP5V), marked `used` or `added`; a used idea's references come from its sentence's markers (increment 1), not from the model | Tests first with a fake provider; practice set: share of ideas with a verbatim quote, share of used ideas with a resolved reference | Behind the AI switch; stop calling |
+| 3 | Store the idea graph (only `graph/build.py` writes): idea nodes, `USES`, `ADDS`, `PRESENT_IN` (with year from OpenAlex, by ID), `BUILDS_ON`. One idea across papers: same reference and same folded statement first; AI matching later, measured | Tests first; two papers citing one reference meet at one idea | Delete idea edges; KG1 untouched |
+| 4 | Background and contribution read from the graph; Mapa view; KGQ walks ideas | Gold set (after QFB/physician approval) against today's 87.3% recall | Panel falls back to sections |
+
+## Limits known now
+
+- Superscript citation markers are lost in page text (OP4 reads text, not `<sup>`). Pages that cite only by superscript give no references until OP4 keeps the marker.
+- `PRESENT_IN` the earliest cited work is "first present" as far as this student's papers know, not the history of science.
+- Ideas are statements, not verdicts (rule 10). AI-split ideas need QFB review of the prompt (OP5-HUM-01).

@@ -1,0 +1,84 @@
+"""KG2 (ADR-0015 idea graph): the paper's reference list as identifiers, and the references a sentence cites.
+
+The owner (2026-12-11): papers are the references where an idea was first present and later used. A sentence that
+states an idea with a citation marker names the reference it came from; this module finds which. Rules only: numeric
+markers ("[4]", "[3, 5]", "[4-6]") and author-year ("(Smith et al., 2020)", "Smith et al. (2020)"). Superscript
+markers are lost in page text and are not read.
+"""
+
+import re
+import unicodedata
+
+from ..summary.contracts import Reference
+
+MAX_REFS = 500
+MAX_RANGE = 50  # "[1-400]" is not a citation
+_NUMBER = re.compile(r"^\s*(?:\[(\d{1,4})\]|(\d{1,4})[.)])\s*")
+_DOI = re.compile(r"10\.\d{4,9}/[^\s\"<>]+", re.I)
+_YEAR = re.compile(r"\b(19\d{2}|20\d{2})[a-z]?\b")
+_NAME = re.compile(r"[^\W\d_][\w'\u2019-]*")
+_BRACKET = re.compile(r"\[(\s*\d{1,4}\s*(?:[-\u2013]\s*\d{1,4}\s*)?(?:,\s*\d{1,4}\s*(?:[-\u2013]\s*\d{1,4}\s*)?)*)\]")
+_PAREN = re.compile(r"\(([^()]*\b(?:19|20)\d{2}[a-z]?\b[^()]*)\)")
+_NARRATIVE = re.compile(
+    r"([^\W\d_][\w'\u2019-]*)(?: et al\.?| (?:and|y|e|&) [^\W\d_][\w'\u2019-]*)? \(((?:19|20)\d{2})[a-z]?\)"
+)
+
+
+def _fold(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
+
+
+def _doi(text: str) -> tuple[str | None, int]:
+    m = _DOI.search(text)
+    if m is None:
+        return None, len(text)
+    doi = m[0].rstrip(".,;:")
+    for close, open_ in ((")", "("), ("]", "[")):
+        if doi.endswith(close) and doi.count(close) > doi.count(open_):
+            doi = doi[:-1].rstrip(".,;:")
+    return doi.lower(), m.start()
+
+
+def parse(entries: list[str]) -> list[Reference]:
+    """Each entry: its number ("1." or "[1]", else its place in the list), DOI, first author's surname and year (the
+    first year before the DOI, so digits inside a DOI never count)."""
+    out: list[Reference] = []
+    for i, entry in enumerate(entries[:MAX_REFS], 1):
+        m = _NUMBER.match(entry)
+        rest = entry[m.end() :] if m else entry
+        doi, at = _doi(rest)
+        name = _NAME.search(rest)
+        year = _YEAR.search(rest[:at])
+        n = int(m[1] or m[2]) if m else i
+        author = _fold(name[0]) if name else None
+        out.append(Reference(n=n, doi=doi, author=author, year=int(year[1]) if year else None))
+    return out
+
+
+def cited(sentence: str, refs: list[Reference]) -> list[str]:
+    """DOIs of the references the sentence's markers point to, in the order they appear, once each."""
+    by_n = {r.n: r for r in refs}
+    found: list[tuple[int, Reference]] = []
+    for m in _BRACKET.finditer(sentence):
+        for part in m[1].split(","):
+            a, _, b = part.replace("\u2013", "-").partition("-")
+            lo, hi = int(a), int(b) if b.strip() else int(a)
+            if 0 <= hi - lo <= MAX_RANGE:
+                found += [(m.start(), by_n[k]) for k in range(lo, hi + 1) if k in by_n]
+    for m in _PAREN.finditer(sentence):
+        for part in m[1].split(";"):
+            name, year = _NAME.search(part), _YEAR.search(part)
+            if name and year:
+                found += [(m.start(), r) for r in _match(refs, name[0], int(year[1]))]
+    for m in _NARRATIVE.finditer(sentence):
+        found += [(m.start(), r) for r in _match(refs, m[1], int(m[2]))]
+    out: list[str] = []
+    for _, r in sorted(found, key=lambda x: x[0]):
+        if r.doi and r.doi not in out:
+            out.append(r.doi)
+    return out
+
+
+def _match(refs: list[Reference], name: str, year: int) -> list[Reference]:
+    folded = _fold(name)
+    return [r for r in refs if r.author == folded and r.year == year]

@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-10.1",
+  "version": "2026-12-11.1",
   "sections": {
     "abstract": {
       "en": ["Abstract", "Summary", "Structured abstract"],
@@ -56,8 +56,9 @@
     "Discusión y conclusiones": ["discussion", "conclusions"],
     "Discussão e conclusões": ["discussion", "conclusions"]
   },
-  "skip": ["References", "Reference list", "Bibliography", "Literature cited", "Works cited", "Referencias",
-           "Referencias bibliográficas", "Bibliografía", "Supplementary material", "Supplementary materials",
+  "references": ["References", "Reference list", "Bibliography", "Literature cited", "Works cited", "Referencias",
+                 "Referencias bibliográficas", "Bibliografía", "Referências", "Referências bibliográficas"],
+  "skip": ["Supplementary material", "Supplementary materials",
            "Supplementary information", "Supporting information", "Material suplementario", "Material complementar",
            "Footnotes", "Notes"]
 }

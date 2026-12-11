@@ -137,7 +137,7 @@ Third round (2026-12-11): offered field maps (from a field's literature, from th
 
 Fourth round (2026-12-11). The owner: "The papers are references where the concept was first present and later used, so when you are scanning to paper you are basically scanning through a set of ideas, which add a new idea to the whole graph."
 
-### Idea graph (drafted 2026-12-11, awaiting the owner's confirmation; nothing built)
+### Idea graph (owner confirmed 2026-12-11: "Yes, build it"; plan `docs/impl-plans/kg2-idea-graph.md`; increment 1 built)
 
 ```mermaid
 flowchart LR

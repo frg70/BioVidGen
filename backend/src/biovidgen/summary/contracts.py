@@ -49,6 +49,16 @@ class ArticleSection(_Model):
     mergedWith: SectionName | None
 
 
+class Reference(_Model):
+    """One entry of the paper's reference list, as identifiers only (KG2 idea graph, ADR-0015): the references are
+    where the ideas a paper uses were present before."""
+
+    n: int
+    doi: Text | None
+    author: Text | None  # first author's surname, folded (no accents, lower case)
+    year: int | None
+
+
 class ArticleText(_Model):
     doi_norm: Text
     contentHash: Text
@@ -60,6 +70,7 @@ class ArticleText(_Model):
     truncated: bool
     headingsVersion: Text
     schemaVersion: Literal[2]
+    references: list[Reference] = []  # optional: added with KG2, no schema bump
 
 
 class DraftQuote(_Model):
