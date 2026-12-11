@@ -84,6 +84,7 @@ def create_app(
     token = load_or_create_token(settings.data_dir)
     keystore = keys if keys is not None else KeyStore()
     post = llm_post if llm_post is not None else llm._post
+    slow = llm_post if llm_post is not None else llm.slow_post  # calls made after the answer
     chosen = settings.llm_provider
 
     def api_key() -> str | None:
@@ -210,20 +211,22 @@ def create_app(
             return JSONResponse({"error": result}, status_code=422 if result == "ALL_SECTIONS_FAILED" else 500)
         with contextlib.suppress(sqlite3.Error):  # ADR-0015: the paper's sections take the new summary
             await run_in_threadpool(graph.link, text.doi_norm, run_id)
-            p = links.pack(settings.db_path, text.doi_norm) if key else None
-            if isinstance(p, links.LinkPack):  # increment 4: internal links, AI on only
-                got, lsizes = await run_in_threadpool(links.propose, p, key, provider=chosen, post=post)
+        later = BackgroundTask(after_summary, text, key, run_id) if key else None  # nobody waits on these calls
+        return JSONResponse(result.model_dump(mode="json"), background=later)
+
+    def after_summary(text: ArticleText, key: str, run_id: str) -> None:
+        """AI on only, after the answer: the internal claim links (ADR-0015 increment 4), then the paper's ideas
+        (KG2), read section by section and stored in the graph."""
+        with contextlib.suppress(sqlite3.Error):
+            p = links.pack(settings.db_path, text.doi_norm)
+            if isinstance(p, links.LinkPack):
+                got, lsizes = links.propose(p, key, provider=chosen, post=slow)
                 if isinstance(got, list):
-                    await run_in_threadpool(graph.store_links, text.doi_norm, got, run_id, lsizes)
+                    graph.store_links(text.doi_norm, got, run_id, lsizes)
                 else:
                     append(settings.db_path, LogEntry(at=_now(), run_id=run_id, op="KG1.links", outcome="error",
                            error_code=got, duration_ms=0, sizes=lsizes))  # fmt: skip
-        later = BackgroundTask(read_ideas, text, key, run_id) if key else None  # one call per section: after the answer
-        return JSONResponse(result.model_dump(mode="json"), background=later)
-
-    def read_ideas(text: ArticleText, key: str, run_id: str) -> None:
-        """KG2 increment 3: the paper's ideas, read section by section and stored in the graph (AI on only)."""
-        found, sizes = ideas.extract(text, key, provider=chosen, post=post)
+        found, sizes = ideas.extract(text, key, provider=chosen, post=slow)
         with contextlib.suppress(sqlite3.Error):
             graph.store_ideas(text.doi_norm, found, text.references, run_id, sizes)
 

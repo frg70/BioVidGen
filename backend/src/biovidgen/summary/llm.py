@@ -48,6 +48,7 @@ MODELS = PROVIDERS[PROVIDER].models
 # rule 1: only the chosen provider's URL is ever built, and only these origins can be reached
 ALLOWED = frozenset("/".join(s.url.split("/")[:3]) for s in PROVIDERS.values())
 TIMEOUT_S = 60.0
+BACKGROUND_TIMEOUT_S = 180.0  # links and ideas run after the answer; a live links call took 58 s (2026-12-11)
 BUDGET_CHARS = 60_000  # section text per call; longer sections are preselected (plan §4), coverage "partial"
 BREAKER_FAILS = 3  # consecutive refusals (quota, transport) before the provider rests
 BREAKER_REST_S = 600.0
@@ -87,6 +88,11 @@ Post = Callable[[str, bytes, dict[str, str]], http.Answer | http.Failure]
 
 def _post(url: str, body: bytes, headers: dict[str, str]) -> http.Answer | http.Failure:
     return http.fetch_once(url, allowed=ALLOWED, timeout_s=TIMEOUT_S, data=body, headers=headers)
+
+
+def slow_post(url: str, body: bytes, headers: dict[str, str]) -> http.Answer | http.Failure:
+    """For calls nobody waits on (KG1 links, KG2 ideas)."""
+    return http.fetch_once(url, allowed=ALLOWED, timeout_s=BACKGROUND_TIMEOUT_S, data=body, headers=headers)
 
 
 def _schema(section: str, methodology: bool) -> dict:

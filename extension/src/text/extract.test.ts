@@ -144,6 +144,26 @@ describe('text/extract', () => {
     ]);
   });
 
+  it('KG2-UNIT-10 a block carries the DOIs of its doi.org links (a reference list\'s "View Article"), never in its text', () => {
+    const d = doc(
+      '<main><h2>References</h2><ol><li>1. Cilluffo S. Devices. J Clin Nurs. 2023. pmid:35851974. <ul>' +
+        '<li><a href="https://doi.org/10.1111/jocn.16457">View Article</a></li>' +
+        '<li><a href="http://www.ncbi.nlm.nih.gov/pubmed/35851974">PubMed/NCBI</a></li></ul></li>' +
+        '<li>2. Hersh L. 2013. <a href="https://dx.doi.org/10.1000%2Fabc%3Bx">Article</a> <a href="https://doi.org/not-a-doi">x</a></li></ol></main>',
+    );
+    const main = d.querySelector('main');
+    expect(main && linearise(main)).toEqual([
+      { tag: 'h2', level: 2, text: 'References' },
+      { tag: 'li', level: null, text: '1. Cilluffo S. Devices. J Clin Nurs. 2023. pmid:35851974. ' },
+      { tag: 'li', level: null, text: 'View Article', dois: ['10.1111/jocn.16457'] },
+      { tag: 'li', level: null, text: 'PubMed/NCBI' },
+      { tag: 'li', level: null, text: '2. Hersh L. 2013. Article x', dois: ['10.1000/abc;x'] },
+    ]);
+    const page = readPageText(d);
+    expect(PageTextSchema.safeParse(page).success).toBe(true);
+    expect(page.blocks.find((b) => b.text === 'View Article')?.dois).toEqual(['10.1111/jocn.16457']);
+  });
+
   it('OP4 Readability drops page furniture; a page it cannot read is read whole', () => {
     const d = doc(
       `<nav class="menu"><a href="/">Home</a> <a href="/j">Journal menu link</a></nav><article><h1>A trial</h1><h2>Methods</h2><p>${LONG}</p>` +

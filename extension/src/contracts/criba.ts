@@ -24,6 +24,8 @@ export const CRIBA_QUESTIONS = [
   'RELATED',
   'CONNECTIONS',
   'SECTIONS',
+  'IDEAS_USED',
+  'IDEAS_ADDED',
 ] as const;
 export type CribaQuestion = (typeof CRIBA_QUESTIONS)[number];
 

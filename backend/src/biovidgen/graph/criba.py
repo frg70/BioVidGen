@@ -32,6 +32,8 @@ QUESTIONS = (
     "RELATED",
     "CONNECTIONS",
     "SECTIONS",
+    "IDEAS_USED",
+    "IDEAS_ADDED",
 )
 NEEDS_ARG = {"ABBREVIATION", "MENTIONS"}
 FACT_KIND = {
@@ -121,6 +123,10 @@ def _items(c, db: Path, doi: str, paper: dict, edges: list, question: str, arg: 
         return _works(c, [d for r, d, _ in edges if r == WORK_REL[question]])
     if question == "SECTIONS":
         return _sections(c, doi)
+    if question == "IDEAS_USED":
+        return _ideas(c, edges, "USES")
+    if question == "IDEAS_ADDED":
+        return _ideas(c, edges, "ADDS")
     return _connections(c, doi)
 
 
@@ -144,6 +150,30 @@ def _sections(c, doi: str) -> list[Item]:
             seen.add((name, q.section, q.start))
             items.append(Item(text=q.text, provenance="paper", key=name, quote=q))
     return items
+
+
+def _ideas(c, edges: list, rel: str) -> list[Item]:
+    """KG2: the ideas the paper uses (background, earliest reference on this machine first) or adds (its own)."""
+    found = [(d, _q(b)) for r, d, b in edges if r == rel]
+    names = _labels(c, [d for d, _ in found])
+    if rel == "ADDS":
+        return [Item(text=names.get(d, d), provenance="paper", key=d, quote=q) for d, q in found]
+    first: dict[str, Source] = {}
+    marks = ",".join("?" * len(found))
+    rows = c.execute(
+        "SELECT e.src, n.body FROM kg_edges e JOIN kg_nodes n ON n.id = e.dst "  # noqa: S608 (marks: "?,?…")
+        f"WHERE e.rel = 'PRESENT_IN' AND e.src IN ({marks})",
+        [d for d, _ in found],
+    ).fetchall()
+    for src, body in rows:
+        ref = json.loads(body)
+        old = first.get(src)
+        if ref.get("year") and (old is None or old.year is None or ref["year"] < old.year):
+            first[src] = Source(doi=ref["doi"], year=ref["year"])
+        elif old is None:
+            first[src] = Source(doi=ref["doi"])
+    items = [Item(text=names.get(d, d), provenance="background", key=d, quote=q, source=first.get(d)) for d, q in found]
+    return sorted(items, key=lambda i: (i.source is None or i.source.year is None, i.source.year if i.source else 0))
 
 
 def _labels(c, ids: list[str]) -> dict[str, str]:

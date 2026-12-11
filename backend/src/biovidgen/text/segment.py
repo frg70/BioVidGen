@@ -78,20 +78,24 @@ class _Sections:
         self.parts[name].append(text)
 
 
-def _walk(items: list[tuple[int | None, str]]) -> tuple[_Sections, list[str], list[str]]:
+def _walk(
+    items: list[tuple[int | None, str, list[str]]],
+) -> tuple[_Sections, list[str], list[str], list[list[str]]]:
     """Returns the sections found under known headings, the text blocks outside references and similar lists, and the
-    blocks under a references heading (one entry each)."""
+    blocks under a references heading (one entry each) with their links' DOIs."""
     out = _Sections()
     loose: list[str] = []
     entries: list[str] = []
+    links: list[list[str]] = []
     in_refs = False
     state: str = "none"  # none | section | skip | unknown
     current: tuple[SectionName, str, SectionName | None] | None = None
     depth = 0
-    for level, text in items:
+    for level, text, dois in items:
         if level is None:
             if state == "skip" and in_refs:
                 entries.append(text)
+                links.append(dois)
             if state != "skip":
                 loose.append(text)
             if state == "section" and current:
@@ -111,7 +115,7 @@ def _walk(items: list[tuple[int | None, str]]) -> tuple[_Sections, list[str], li
             state, depth, current = "section", level, (match[0], text, match[1])
         else:
             state, depth = "unknown", level
-    return out, loose, entries
+    return out, loose, entries, links
 
 
 def _structured(text: str) -> dict[SectionName, list[str]] | None:
@@ -128,8 +132,8 @@ def _structured(text: str) -> dict[SectionName, list[str]] | None:
 
 
 def segment(page: TextBlocks) -> ArticleText:
-    items = [(int(b.tag[1]) if b.tag in HEADINGS else None, _clean(b.text)) for b in page.blocks]
-    found, loose, entries = _walk([(lv, t) for lv, t in items if t])
+    items = [(int(b.tag[1]) if b.tag in HEADINGS else None, _clean(b.text), b.dois) for b in page.blocks]
+    found, loose, entries, links = _walk([x for x in items if x[1]])
     if found.parts:
         sections = {n: (found.heading[n], found.merged[n], found.parts[n]) for n in found.parts}
         truncated = found.truncated
@@ -158,5 +162,5 @@ def segment(page: TextBlocks) -> ArticleText:
         truncated=truncated,
         headingsVersion=HEADINGS_VERSION,
         schemaVersion=2,
-        references=rf.parse(entries),
+        references=rf.parse(entries, links),
     )

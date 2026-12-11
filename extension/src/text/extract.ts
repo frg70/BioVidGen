@@ -1,5 +1,5 @@
 import { Readability } from '@mozilla/readability';
-import { BLOCK_MAX, BLOCK_TAGS, MAX_BLOCKS, type PageBlock, type PageText } from '../contracts/page-text';
+import { BLOCK_MAX, BLOCK_TAGS, MAX_BLOCKS, MAX_DOIS, type PageBlock, type PageText } from '../contracts/page-text';
 
 /**
  * OP4 DOM reader (D40). Copies only what the student can see into an inert document (no scripts run, nothing
@@ -279,12 +279,28 @@ export function visibleCopy(doc: Document): Document {
       if (el.id) copy.id = el.id;
       const cls = el.getAttribute('class');
       if (cls) copy.setAttribute('class', cls);
+      const href = el.localName === 'a' ? el.getAttribute('href') : null;
+      if (href && doiOf(href)) copy.setAttribute('href', href); // KG2: a reference's DOI link survives Readability
       return parent.appendChild(copy);
     },
     text: (data, parent) => void parent.appendChild(inert.createTextNode(data)),
     exit: () => undefined,
   }, true);
   return inert;
+}
+
+const DOI_HOSTS = new Set(['doi.org', 'dx.doi.org', 'www.doi.org']);
+
+/** The DOI a doi.org link points to, or null. */
+function doiOf(href: string): string | null {
+  try {
+    const u = new URL(href);
+    if (!DOI_HOSTS.has(u.hostname)) return null;
+    const doi = decodeURIComponent(u.pathname.slice(1)).toLowerCase();
+    return doi.length <= 256 && /^10\.\d{4,9}\/\S+$/.test(doi) ? doi : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -295,12 +311,15 @@ function blocksOf(top: Node, checks: boolean): PageBlock[] {
   const out: PageBlock[] = [];
   let run = '';
   let tag = 'p';
+  let dois: string[] = [];
   const flush = () => {
     if (run.trim()) {
       const name = tag as PageBlock['tag'];
-      out.push({ tag: name, level: /^h[1-6]$/.test(name) ? Number(name[1]) : null, text: run.slice(0, BLOCK_MAX) });
+      const block: PageBlock = { tag: name, level: /^h[1-6]$/.test(name) ? Number(name[1]) : null, text: run.slice(0, BLOCK_MAX) };
+      out.push(dois.length ? { ...block, dois } : block);
     }
     run = '';
+    dois = [];
   };
   type Handle = { tag: string; block: boolean };
   walk<Handle>(top, { tag: 'p', block: true }, {
@@ -309,6 +328,10 @@ function blocksOf(top: Node, checks: boolean): PageBlock[] {
       if (name === 'br') {
         run += '\n';
         return { tag: parent.tag, block: false };
+      }
+      if (name === 'a') {
+        const doi = doiOf(el.getAttribute('href') ?? '');
+        if (doi && !dois.includes(doi) && dois.length < MAX_DOIS) dois.push(doi);
       }
       if (INLINE.has(name)) return { tag: parent.tag, block: false };
       flush();

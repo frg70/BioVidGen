@@ -82,3 +82,45 @@ def test_kg2_unit_02_citation_markers() -> None:
     for text in ("We enrolled adults (n = 342).", "HbA1c fell [95% CI 0.5\u20131.1].", "Recruited in 2021 (Table 2)."):
         assert rf.cited(text, r) == [], text
     assert rf.cited("Shown [1].", []) == []
+
+
+def test_kg2_unit_09_reference_links() -> None:
+    """KG2-UNIT-09 a reference whose DOI is only in a link (PLOS "View Article", Springer "Article", Frontiers
+    "CrossRef Full Text") takes the DOI the page sent with that link's block: the link block (no number, no year) is
+    not a reference itself, and gives its DOI to the entry before it unless that entry printed one. A block may carry
+    at most 5 DOIs, each a DOI."""
+    from pydantic import ValidationError
+
+    from biovidgen.text.contracts import Block
+
+    def li(text: str, dois: list[str] | None = None) -> dict:
+        return {"tag": "li", "level": None, "text": text, **({"dois": dois} if dois else {})}
+
+    page = blocks(h("Methods"), p("We used logistic regression [1, 3]. " + LONG), h("Results"), p("Rose. " + LONG),
+                  h("References"))  # fmt: skip
+    page.blocks += [
+        Block.model_validate(b)
+        for b in (
+            li(
+                "1. Cilluffo S, Terzoni S. Devices for female urinary incontinence. J Clin Nurs. 2023;32:3361\u201377. pmid:35851974."
+            ),
+            li("View Article", ["10.1111/jocn.16457"]),
+            li("PubMed/NCBI"),
+            li("Google Scholar"),
+            li(
+                "2. Hersh L, Salzman B. Clinical management of urinary incontinence. Am Fam Physician. 2013;87:634\u201340."
+            ),
+            li("Google Scholar"),
+            li("3. Ochoa P. Adherencia. Gac Med Mex. 2020. doi:10.1234/x.3"),
+            li("View Article", ["10.9999/other"]),
+        )
+    ]
+    text = sg.segment(page)
+    assert [(r.n, r.doi) for r in text.references] == [(1, "10.1111/jocn.16457"), (2, None), (3, "10.1234/x.3")]
+    assert rf.cited("We used logistic regression [1, 3].", text.references) == ["10.1111/jocn.16457", "10.1234/x.3"]
+    for bad in (["not a doi"], [f"10.1000/{i}" for i in range(6)], ["10.1000/" + "x" * 300]):
+        try:
+            Block.model_validate(li("View Article", bad))
+        except ValidationError:
+            continue
+        raise AssertionError(bad)

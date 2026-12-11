@@ -39,17 +39,26 @@ def _doi(text: str) -> tuple[str | None, int]:
     return doi.lower(), m.start()
 
 
-def parse(entries: list[str]) -> list[Reference]:
-    """Each entry: its number ("1." or "[1]", else its place in the list), DOI, first author's surname and year (the
-    first year before the DOI, so digits inside a DOI never count)."""
+def parse(entries: list[str], links: list[list[str]] | None = None) -> list[Reference]:
+    """Each entry: its number ("1." or "[1]", else its place in the list), DOI (printed, else its links'), first
+    author's surname and year (the first year before the DOI, so digits inside a DOI never count). An entry with no
+    number and no year is a link block ("View Article", "Google Scholar"), not a reference: its DOI goes to the
+    reference before it, if that one has none."""
     out: list[Reference] = []
-    for i, entry in enumerate(entries[:MAX_REFS], 1):
+    for entry, dois in zip(entries, links or [[] for _ in entries], strict=True):
         m = _NUMBER.match(entry)
         rest = entry[m.end() :] if m else entry
         doi, at = _doi(rest)
-        name = _NAME.search(rest)
+        doi = doi or (dois[0].lower() if dois else None)
         year = _YEAR.search(rest[:at])
-        n = int(m[1] or m[2]) if m else i
+        if not m and not year:
+            if out and out[-1].doi is None and doi:
+                out[-1] = out[-1].model_copy(update={"doi": doi})
+            continue
+        if len(out) == MAX_REFS:
+            break
+        name = _NAME.search(rest)
+        n = int(m[1] or m[2]) if m else len(out) + 1
         author = _fold(name[0]) if name else None
         out.append(Reference(n=n, doi=doi, author=author, year=int(year[1]) if year else None))
     return out

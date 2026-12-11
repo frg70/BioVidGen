@@ -4,7 +4,7 @@ import { t, type MessageKey } from '../../src/core/i18n';
 import type { Ask } from './criba';
 
 type Loaded = Partial<Record<CribaQuestion, CribaAnswer>>;
-const ASKED: CribaQuestion[] = ['FIELD', 'BUILDS_ON', 'CITED_BY', 'RELATED', 'CONNECTIONS', 'CONTRIBUTION', 'ASSUMED', 'SECTIONS'];
+const ASKED: CribaQuestion[] = ['FIELD', 'BUILDS_ON', 'CITED_BY', 'RELATED', 'CONNECTIONS', 'CONTRIBUTION', 'ASSUMED', 'SECTIONS', 'IDEAS_USED', 'IDEAS_ADDED'];
 // ADR-0015: the paper's own sections, in reading order.
 const SECTION_NAMES = ['main_topic', 'prerequisites', 'methodology', 'results', 'conclusions'] as const;
 
@@ -56,6 +56,34 @@ function Group({ id, title, answer, quotes }: { id: string; title: string; answe
       </ul>
     </details>
   );
+}
+
+/** KG2: one idea per item, as the AI wrote it, then the paper's sentence and, for earlier ideas, the oldest source. */
+function Ideas({ id, title, answer }: { id: string; title: string; answer: CribaAnswer | undefined }) {
+  const items = answer?.items ?? [];
+  return items.length ? (
+    <details class="group" id={id}>
+      <summary>{`${title} (${items.length})`}</summary>
+      <ul>
+        {items.map((item, i) => (
+          <li key={i}>
+            <p>{item.text}</p>
+            {item.quote ? <blockquote>{item.quote.text}</blockquote> : null}
+            {item.source?.doi ? (
+              <small>
+                {t('mapIdeaFirst')}{' '}
+                <a href={`https://doi.org/${encodeURI(item.source.doi).replace(/[?#]/g, encodeURIComponent)}`} target="_blank" rel="noreferrer">
+                  {item.source.doi}
+                </a>
+                {item.source.year ? ` (${item.source.year})` : ''}
+              </small>
+            ) : null}
+            {item.provenance === 'background' ? <small class="note">{t('cribaBackground')}</small> : null}
+          </li>
+        ))}
+      </ul>
+    </details>
+  ) : null;
 }
 
 /** A node opens its list below and moves focus there, instead of only scrolling to a closed <details>. */
@@ -152,6 +180,20 @@ export function PaperMap({ doi, ask }: { doi: string; ask: Ask }) {
                   <Group key={name} id={`map-section-${name}`} title={t(`mapSection_${name}` as MessageKey)} answer={answer} quotes />
                 ) : null;
               })}
+            </>
+          ) : null}
+          {data.IDEAS_USED || data.IDEAS_ADDED ? (
+            <>
+              <h4>{t('mapIdeas')}</h4>
+              {count('IDEAS_USED') + count('IDEAS_ADDED') === 0 ? (
+                <p class="note" id="map-ideas-ai">
+                  {t('mapIdeasNeedAi')}
+                </p>
+              ) : (
+                <p class="note">{t('mapIdeasAiWritten')}</p>
+              )}
+              <Ideas id="map-ideas-used" title={t('mapIdeasUsed')} answer={data.IDEAS_USED} />
+              <Ideas id="map-ideas-added" title={t('mapIdeasAdded')} answer={data.IDEAS_ADDED} />
             </>
           ) : null}
           <p class="note">{t('cribaLandscape')}</p>

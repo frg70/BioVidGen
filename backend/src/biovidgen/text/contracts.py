@@ -22,6 +22,8 @@ class Block(_Model):
     tag: Tag
     level: Annotated[int, Field(ge=1, le=6)] | None  # the heading level; None for everything else
     text: Annotated[Text, Field(max_length=50_000)]
+    # KG2: DOIs of the block's doi.org links (a reference list's "View Article"); never shown, never section text.
+    dois: Annotated[list[Annotated[str, Field(max_length=256, pattern=r"^10\.\d{4,9}/\S+$")]], Field(max_length=5)] = []
 
     @model_validator(mode="after")
     def _level_matches_tag(self) -> "Block":
