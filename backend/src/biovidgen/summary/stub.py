@@ -13,16 +13,19 @@ PENDING = "[pendiente]"
 MODEL_ID = "stub-1"
 # summary slot → sections it draws on, in order of preference
 SOURCES = {"methodology": ("methods",), "results": ("results",), "conclusions": ("conclusions", "discussion")}
-_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+_ENDS = re.compile(r"[.!?][\"'\u201d\u2019)\]]*$")
+_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n\s*\n")  # sentence end or block break (subheadings)
 
 
 def first_sentence(text: str) -> str | None:
-    """The first sentence OP5V would accept as a quote (length and word bounds), else None."""
-    for s in _SENTENCE.split(text):
-        s = s.strip()
-        if MIN_CHARS <= len(s) <= MAX_CHARS and len(s.split()) >= MIN_WORDS:
-            return s
-    return None
+    """The first sentence OP5V would accept as a quote (length and word bounds), else None.
+    A candidate ending in . ! ? (or a closing bracket/quote after one) wins over a subheading-like one."""
+    fits = [
+        c
+        for c in (s.strip() for s in _SENTENCE.split(text))
+        if MIN_CHARS <= len(c) <= MAX_CHARS and len(c.split()) >= MIN_WORDS
+    ]
+    return next((c for c in fits if _ENDS.search(c)), fits[0] if fits else None)
 
 
 def drafts(text: ArticleText) -> dict:

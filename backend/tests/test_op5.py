@@ -37,6 +37,19 @@ def test_op5_unit_01_short_and_long_sentences_skipped() -> None:
     assert methods["evidence"][0]["quote"] == "Patients were randomised by computer."
 
 
+def test_op5_unit_01_quote_does_not_take_a_subheading() -> None:
+    """OP5-UNIT-01 a subheading block before the first sentence is not glued onto the quote (P0 exit, BMC page)."""
+    text = seg(
+        h("Methods"),
+        p("Study design and participants"),
+        p("Patients were randomised by computer in two sites."),
+        h("Results"),
+        p("x"),
+    )
+    methods = next(d for d in stub.drafts(text)["sections"] if d["section"] == "methodology")
+    assert methods["evidence"][0]["quote"] == "Patients were randomised by computer in two sites."
+
+
 def test_op5_unit_09_missing_section_not_reported() -> None:
     """OP5-UNIT-09 a missing section gives a notReported draft with no quote; conclusions fall back to discussion."""
     text = seg(
