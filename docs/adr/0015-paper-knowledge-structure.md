@@ -135,6 +135,28 @@ Then (2026-12-11, second round): the owner **approved both rule 7 sentences** (a
 
 Third round (2026-12-11): offered field maps (from a field's literature, from the AI, or from the student's papers). The owner: "Again you are going about relationships between papers and not the actual knowledge." Every proposal so far modelled sources and papers; the owner asks for the knowledge itself. **Open: no strategy is agreed; nothing is built for question 2.**
 
+Fourth round (2026-12-11). The owner: "The papers are references where the concept was first present and later used, so when you are scanning to paper you are basically scanning through a set of ideas, which add a new idea to the whole graph."
+
+### Idea graph (drafted 2026-12-11, awaiting the owner's confirmation; nothing built)
+
+```mermaid
+flowchart LR
+  I1["Idea: HbA1c reflects ~3-month glucose"] -->|"FIRST_IN"| R1["Reference paper (DOI)"]
+  I2["Idea: SMS reminders change behaviour"] -->|"FIRST_IN"| R2["Reference paper (DOI)"]
+  N["New idea: SMS reminders lower HbA1c in Mexican primary care"] -->|"BUILDS_ON"| I1
+  N -->|"BUILDS_ON"| I2
+  P["This paper"] -->|"USES"| I1
+  P -->|"USES"| I2
+  P -->|"ADDS"| N
+```
+
+- **The unit is an idea**, one statement of knowledge. Ideas are shared: the same idea used by many papers is one node.
+- **Papers are references of ideas**: `FIRST_IN` points to the paper where the idea was first present; `USES` marks a later paper that relies on it; `ADDS` marks the new idea a paper contributes.
+- **Reading a paper is walking its ideas**: the ones it uses (each with the reference where it came from) and the one it adds, which joins the graph and `BUILDS_ON` the ideas it used.
+- **Background follows**: a paper's background is the ideas it uses, and what they build on, each traceable to its reference. **Contribution** is what it adds.
+- **Where the reference comes from**: the paper's own in-text citations. A sentence that states an idea with a citation marker ("…[12]") names the reference where the idea was present. That needs the paper's reference list kept as DOIs (OP4 drops the references section today).
+- **The AI is a tool on top**: it splits a paper's sections into ideas, marks each as used (cited) or added, links an added idea to the ideas it builds on, and matches an idea to the same idea already in the graph. Every idea carries its verbatim sentence, so OP5V still checks the quote.
+
 ## Question 2: a strategy for background sections (proposed 2026-12-11)
 
 The problem the owner names: a background section must rest on an understanding of the knowledge under the concept, not on text the model makes up from a name. Three things follow:
