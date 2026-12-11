@@ -180,8 +180,8 @@
   "backendNotConnected": { "message":"Sin conexión con BioVidGen" },
   "backendPairTitle": { "message":"Conecta la extensión con BioVidGen" },
   "backendPairWhy": { "message":"El programa BioVidGen en tu computadora busca los datos del artículo, revisa retractaciones y arma el resumen. Se enlaza una sola vez." },
-  "backendPairStep1": { "message":"En el Explorador de archivos, abre este archivo:" },
-  "backendPairStep2": { "message":"Copia todo su contenido (64 letras y números)." },
+  "backendPairStep1": { "message":"Pulsa Windows+R, pega este comando y pulsa Enter; se abre el código en el Bloc de notas:" },
+  "backendPairStep2": { "message":"Selecciona todo (Ctrl+E) y cópialo (Ctrl+C)." },
   "backendPairStep3": { "message":"Pégalo abajo y pulsa Enlazar." },
   "backendOffTitle": { "message":"BioVidGen no responde" },
   "panelDisclaimer": { "message":"El resumen puede contener errores: compáralo siempre con las citas del artículo. BioVidGen no califica artículos." },
@@ -206,5 +206,7 @@
   "mapAssumes": { "message":"Lo que supone que sabes" },
   "mapNone": { "message":"Nada encontrado." },
   "articleMoreKeywords": {"message":"+$COUNT$ más","placeholders":{"COUNT":{"content":"$1"}}},
-  "articleFewerKeywords": { "message":"Ver menos" }
+  "articleFewerKeywords": { "message":"Ver menos" },
+  "backendPairCopyCommand": { "message":"Copiar comando" },
+  "backendPairCommandCopied": { "message":"Comando copiado." }
 }

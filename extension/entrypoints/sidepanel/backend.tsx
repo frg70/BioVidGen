@@ -26,8 +26,12 @@ function Retry({ moveFocus, onRetry }: Pick<Props, 'moveFocus' | 'onRetry'>) {
   );
 }
 
+// Windows+R → this opens the token in Notepad: no folder hunting. The token itself never passes through the panel's code.
+const OPEN_TOKEN = 'notepad %LOCALAPPDATA%\\BioVidGen\\token';
+
 function PairForm({ view, moveFocus, onPair }: Pick<Props, 'view' | 'moveFocus' | 'onPair'>) {
   const [value, setValue] = useState('');
+  const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (moveFocus) input.current?.focus();
@@ -49,7 +53,19 @@ function PairForm({ view, moveFocus, onPair }: Pick<Props, 'view' | 'moveFocus' 
       <p class="card-intro">{t('backendPairWhy')}</p>
       <ol>
         <li>
-          {t('backendPairStep1')} <code>%LOCALAPPDATA%\BioVidGen\token</code>
+          {t('backendPairStep1')} <code>{OPEN_TOKEN}</code>{' '}
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(OPEN_TOKEN).then(
+                () => setCopied(true),
+                () => setCopied(false),
+              );
+            }}
+          >
+            {t('backendPairCopyCommand')}
+          </button>
+          {copied ? <span role="status"> {t('backendPairCommandCopied')}</span> : null}
         </li>
         <li>{t('backendPairStep2')}</li>
         <li>{t('backendPairStep3')}</li>

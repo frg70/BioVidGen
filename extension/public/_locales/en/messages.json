@@ -180,8 +180,8 @@
   "backendNotConnected": { "message":"Not connected to BioVidGen" },
   "backendPairTitle": { "message":"Pair the extension with BioVidGen" },
   "backendPairWhy": { "message":"The BioVidGen program on your computer fetches the article's data, checks retractions and builds the summary. You pair it once." },
-  "backendPairStep1": { "message":"In File Explorer, open this file:" },
-  "backendPairStep2": { "message":"Copy all of it (64 letters and digits)." },
+  "backendPairStep1": { "message":"Press Windows+R, paste this command and press Enter; the code opens in Notepad:" },
+  "backendPairStep2": { "message":"Select all (Ctrl+A) and copy it (Ctrl+C)." },
   "backendPairStep3": { "message":"Paste it below and press Pair." },
   "backendOffTitle": { "message":"BioVidGen is not answering" },
   "panelDisclaimer": { "message":"The summary can contain errors: always compare it with the article's quotes. BioVidGen never rates articles." },
@@ -206,5 +206,7 @@
   "mapAssumes": { "message":"What it assumes you know" },
   "mapNone": { "message":"Nothing found." },
   "articleMoreKeywords": {"message":"+$COUNT$ more","placeholders":{"COUNT":{"content":"$1"}}},
-  "articleFewerKeywords": { "message":"Show fewer" }
+  "articleFewerKeywords": { "message":"Show fewer" },
+  "backendPairCopyCommand": { "message":"Copy command" },
+  "backendPairCommandCopied": { "message":"Command copied." }
 }
