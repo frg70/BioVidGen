@@ -924,9 +924,10 @@ def test_kg1_unit_17_mentions_after_restart(db: Path) -> None:
 
 
 def test_kg1_sec_06_forget(settings: Settings, token: str) -> None:
-    """KG1-SEC-06 (D46) forgetting a paper removes its node, edges, text in memory and stored summaries; another
-    paper's graph stays; the route needs the token."""
+    """KG1-SEC-06 (D46) forgetting a paper removes its node, edges, text in memory, model drafts in memory and
+    stored summaries; another paper's graph and drafts stay; the route needs the token."""
     from biovidgen.graph import build
+    from biovidgen.summary import llm
     from biovidgen.summary.validate import get_latest_summary
 
     from .test_op4 import PAPER, blocks
@@ -940,6 +941,9 @@ def test_kg1_sec_06_forget(settings: Settings, token: str) -> None:
 
     assert client.post("/api/v1/summary", json=blocks(*PAPER).model_dump(), headers=h).status_code == 200
     assert get_latest_summary(settings.db_path, OP4_DOI) is not None
+    llm.reset()
+    llm._CACHE[(OP4_DOI, "methods", "h", "p", ("m",))] = ({}, "m")
+    llm._CACHE[(other, "methods", "h", "p", ("m",))] = ({}, "m")
     assert client.post(f"/api/v1/forget?doi={DOI}", headers={"Origin": EXT_ORIGIN}).status_code == 401
     assert client.post("/api/v1/forget?doi=nope", headers=h).json() == {"error": "BAD_DOI"}
     r = client.post(f"/api/v1/forget?doi={DOI}", headers=h)
@@ -951,6 +955,8 @@ def test_kg1_sec_06_forget(settings: Settings, token: str) -> None:
         assert c.execute("SELECT count(*) FROM kg_edges WHERE paper = ?", (other,)).fetchone()[0] > 0
     assert (str(settings.db_path), DOI) not in build.TEXTS
     assert get_latest_summary(settings.db_path, OP4_DOI) is None
+    assert [k[0] for k in llm._CACHE] == [other]
+    llm.reset()
     assert answer(settings.db_path, DOI, "DESIGN", None) == "NOT_BUILT"
 
 

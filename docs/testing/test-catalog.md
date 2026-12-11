@@ -528,7 +528,7 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG1-CON-02 | CON | extension contract | every recorded answer parses with `CribaAnswerSchema`; an unknown provenance does not | PR |
 | KG1-SEC-04 | SEC | panel egress | `criba()` sends only `doi`, `q` and `arg` to 127.0.0.1:8765, with token and run id, no body | PR |
 | KG1-SEC-05 | SEC | copyright storage (D46) | no section text in `kg_nodes` / `kg_edges`: only the graph's sentences; the full text lives in process memory for the last 32 papers | PR |
-| KG1-SEC-06 | SEC | forget (D46) | `POST /api/v1/forget?doi=` removes the paper's node, edges, in-memory text and stored summaries; shared nodes of other papers stay; token and Origin required | PR |
+| KG1-SEC-06 | SEC | forget (D46) | `POST /api/v1/forget?doi=` removes the paper's node, edges, in-memory text, in-memory model drafts and stored summaries; shared nodes of other papers stay; token and Origin required | PR |
 | KG1-SEC-07 | SEC | retention (D46) | a paper built more than 90 days ago is deleted at start and at the next build | PR |
 | KG1-SEC-09 | SEC | links call (rule 7, ADR-0015) | one call per attempt: system prompt, the pack inside nonce delimiters (`<<` escaped), strict schema, temperature 0, no tools; fallback then UPSTREAM; sizes only | PR 🛑 |
 | KG1-SEC-10 | SEC | links internal (ADR-0015 Q4) | every criba answer is identical with and without stored AI links | PR 🛑 |

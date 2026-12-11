@@ -254,11 +254,13 @@ def create_app(
 
     @app.post("/api/v1/forget")
     def forget(doi: str = "") -> JSONResponse:
-        """D46 "Olvidar este artículo": the paper's graph, its text in memory and every stored Summary of it."""
+        """D46 "Olvidar este artículo": the paper's graph, its text and model drafts in memory and every stored Summary
+        of it."""
         if not DOI.fullmatch(doi):
             return JSONResponse({"error": "BAD_DOI"}, status_code=400)
         graph_store.forget(settings.db_path, doi)
         validate.forget(settings.db_path, doi)
+        llm.forget(doi)
         return JSONResponse({"doi": doi, "forgotten": True})
 
     @app.get("/api/v1/criba")

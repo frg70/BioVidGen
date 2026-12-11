@@ -199,6 +199,12 @@ def reset() -> None:
     _BREAKER.update(fails=0, open_until=0.0)
 
 
+def forget(doi: str) -> None:
+    """D46 "Olvidar este artículo": drops the paper's model drafts held in memory."""
+    for k in [k for k in _CACHE if k[0].lower() == doi.lower()]:
+        del _CACHE[k]
+
+
 def preselect(text: str, budget: int) -> tuple[str, str]:
     """OP5 plan §4: paragraphs in order up to 70% of the budget, then paragraphs with numbers, % or p-values, in paper
     order, never over the budget. The first paragraph is always kept (cut to the budget if it alone is longer)."""
