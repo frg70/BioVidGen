@@ -204,6 +204,7 @@ Format: fact (date, source).
 | 0012 | **Accepted** 2026-12-10 | Paper knowledge graph (Mapa + Criba): rules + OpenAlex ids, 16 fixed questions (option A). |
 | 0013 | **Accepted** 2026-12-10 | Free-form criba questions by the LLM over one evidence pack of graph nodes (section is a node attribute, no per-section cap; provider budget only), claims checked by OP5V. Amends rule 7. LLM call built 2026-12-11 behind the AI switch; gold set still needed. |
 | 0014 | **Decided B** 2026-12-11: automatic pairing | Owner first kept copying (2026-12-10), then asked for automatic pairing. `POST /api/v1/pair` answers the token only to an allowed extension Origin; `BIOVIDGEN_PAIRING=manual` for shared computers; the card stays as fallback. Native messaging with the installer later. |
+| 0015 | **Proposed** 2026-12-11 | Owner: the structure asked for was never built. Field sections (main topic, prerequisites, methodology, results, conclusions) as graph nodes, claims linked (produces, supports, contributes to), prerequisite concepts with labelled background sections; LLM as builder and QA tool on top. Found: OP5 call 1 (main topic, prerequisite topics) never built. Four owner questions open; nothing built. |
 | 0001, 0002 | Superseded by 0006 | |
 | 0005 | Withdrawn | |
 
