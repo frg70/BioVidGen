@@ -511,6 +511,7 @@ Rule: every operation has at least one test of every type, **or** an explicit N/
 | KG2-UNIT-10 | UNIT | extension sends link DOIs | each block carries the DOIs of its doi.org / dx.doi.org links (decoded, lower case, ≤ 5), never in its text; no field without such links; kept through Readability | PR |
 | KG2-UNIT-11 | UNIT | round-bracket markers | "(1)", "(1, 2)", "(4–6)" resolve like square markers; a year, a CI, a count or a number outside the list give nothing | PR |
 | KG2-UNIT-12 | UNIT | number label blocks | a block that is only "1." or "[2]" labels the next entry and is not a reference (Frontiers' layout, blocks as the live page gave them) | PR |
+| KG2-UNIT-13 | UNIT | restated ideas (ideas.v2) | the paper's own finding said again in another section is `restated`: in the schema, accepted by check, kept as no idea; counted in the KG2.ideas sizes; defined in the prompt | PR |
 | KG2-RES-01 | RES | background deadline | calls after the answer (links, ideas) get 180 s each; summary calls keep 60 s | PR |
 | KG1-UNIT-24 | UNIT | links pack (ADR-0015 inc. 4) | the paper's contained sentences numbered C1… in section order, once per section, verbatim; topics T1…; NOT_BUILT / NO_STRUCTURE | PR |
 | KG1-UNIT-25 | UNIT | links check | keeps only links between sent items in the allowed directions (methodology PRODUCES results, results SUPPORTS conclusions, conclusion FILLS gap, conclusion CONTRIBUTES_TO topic); drops unknown, reversed, wrong-kind, self, repeated; cap; BAD_OUTPUT | PR |

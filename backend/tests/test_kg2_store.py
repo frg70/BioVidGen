@@ -184,6 +184,7 @@ def test_kg2_unit_06_resumir_reads_ideas(settings, token) -> None:
         "calls",
         "failed",
         "proposed",
+        "restated",
         "ideas",
         "used",
         "added",

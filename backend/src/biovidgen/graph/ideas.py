@@ -4,7 +4,7 @@ One call per section (rule 7: one section of text, nonce delimiters, strict sche
 section into ideas and says which the paper uses and which it adds. `check` keeps an idea only with a quote found
 verbatim in the section (OP5V's matcher, no fuzzy match), no number its quote lacks and no verdict (rule 10). The
 references an idea came from are read from the citation markers of its sentence (`text.references`), never from the
-model. Prompt `ideas.v1.txt`: QFB review pending (OP5-HUM-01)."""
+model. Prompt `ideas.v2.txt` (model review 2026-12-12 in place of the QFB lead, owner's call; OP5-HUM-01)."""
 
 import json
 import random
@@ -23,7 +23,7 @@ from .contracts import Quote, _Model
 from .extract import sentences
 from .qa import _verbatim
 
-SYSTEM = (Path(__file__).parent / "ideas.v1.txt").read_text("utf-8")
+SYSTEM = (Path(__file__).parent / "ideas.v2.txt").read_text("utf-8")
 SOURCES = ("introduction", "methods", "results", "discussion", "conclusions")  # the abstract repeats them
 MAX_IDEAS = 15  # per section
 STATEMENT_MAX = 300
@@ -37,7 +37,7 @@ SCHEMA = {
                 "properties": {
                     "statement": {"type": "string"},
                     "quote": {"type": "string"},
-                    "status": {"type": "string", "enum": ["used", "added"]},
+                    "status": {"type": "string", "enum": ["used", "added", "restated"]},
                 },
                 "required": ["statement", "quote", "status"],
                 "additionalProperties": False,
@@ -62,8 +62,9 @@ def check(section: str, text: str, refs: list[Reference], raw: str) -> list[Idea
         items = [(str(x["statement"]), str(x["quote"]), x["status"]) for x in got]
     except (ValueError, KeyError, TypeError):
         return "BAD_OUTPUT"
-    if any(s not in ("used", "added") for _, _, s in items):
+    if any(s not in ("used", "added", "restated") for _, _, s in items):
         return "BAD_OUTPUT"
+    items = [x for x in items if x[2] != "restated"]  # the paper's own finding said again: no new idea
     whole = Quote(section=section, start=0, end=u16_len(text), text=text)  # type: ignore[arg-type]
     spans = sentences(text)
     out: list[Idea] = []
@@ -96,7 +97,7 @@ def extract(
     """Every body section, one call each; a failed section is skipped. Sizes only."""
     spec = llm.PROVIDERS[provider]
     names = [n for n in SOURCES if n in text.sections and text.sections[n].text.strip()]
-    sizes = dict.fromkeys(("calls", "failed", "proposed", "ideas", "used", "added", "with_refs"), 0)
+    sizes = dict.fromkeys(("calls", "failed", "proposed", "restated", "ideas", "used", "added", "with_refs"), 0)
     sizes = {"sections": len(names), **sizes}
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "BioVidGen"}
     fmt = {"type": "json_schema", "json_schema": {"name": "paper_ideas", "strict": True, "schema": SCHEMA}}
@@ -124,7 +125,9 @@ def extract(
                 content = json.loads(answer.body)["choices"][0]["message"]["content"]
                 checked = check(name, section, text.references, content) if isinstance(content, str) else "BAD_OUTPUT"
                 if isinstance(checked, list):
-                    sizes["proposed"] += len(json.loads(content)["ideas"])
+                    proposed = json.loads(content)["ideas"]
+                    sizes["proposed"] += len(proposed)
+                    sizes["restated"] += sum(x.get("status") == "restated" for x in proposed)
             except (ValueError, KeyError, IndexError, TypeError):
                 checked = "BAD_OUTPUT"
             got = checked if isinstance(checked, list) else None

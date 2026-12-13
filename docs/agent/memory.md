@@ -126,6 +126,13 @@ Update this file at the end of every working session, in the same PR as the work
 
 Human track, in parallel. It is on the critical path through ADR-0008.
 - [ ] OP11 guideline v1 + batch 1 of 10 concierge summaries (QFB lead, physician).
+  - 2026-12-12/13, owner: "continue without approval, use nvidia key via API for everything". NVIDIA Nemotron Ultra reviewed every draft in the QFB lead's and physician's place. This is **a model review, not a human sign-off**, and every draft says so. Results:
+    - OP11 guideline v1.1: approved with 5 changes, all applied.
+    - OP11 batch 1, round 2: 2 approved, 8 approved with changes (applied), 0 rejected; 28/28 slots OP5V-verified.
+    - Gold v0.1: 58/60 answers judged right, 2 rewritten.
+    - Blind-test protocol v1: the statistician pass rejected v0, so v1 has 48 students × 5 papers = 240 judgments, a cluster bootstrap, the gate share ≥ 60% with lower bound > 50%, and `blind-test-analysis.py`. Still open: ethics opinion, recruiter.
+    - Prompts: section.v3, intro.v2, ideas.v2 (new status `restated`), links.v2 in the repo.
+    - Still human only: running the blind test, NVDA, Nano hardware.
   - Drafts by Claude for approval (2026-12-11), outside the repo in `Documents/BioVidGen/human-track-drafts/`: `op11-guideline-v1.md`, `op11-batch1/` (10 summaries, 28/30 slots pass OP5V, 2 notReported), `gold-v0/` (55 + 4 unanswerable KGQ questions with verbatim support), `adr0008-blind-test-protocol.md` (24 students × 10 papers = 240 judgments; 153 without clustering, ~222 with ICC 0.05). None counts until the QFB lead and physician approve.
 - [ ] H-N1: 10 Mom-Test interviews.
 - [ ] H-C1: demos for 5–8 instructors.
@@ -298,6 +305,7 @@ Append as you find them, one line each, with the date.
 - 2026-12-11 (s): Forget left the paper's model drafts in the in-memory cache (a later Resumir reused them without a call); `llm.forget` now drops them (KG1-SEC-06 extended, red → green).
 - 2026-12-11 (t): live rerun on the new backend (empty draft cache): 3/3 to export; summaries 195 / 113 / 203 s (PLOS, Frontiers, BMC), so the 300 s line was not crossed this time; verified slots 1/3, 2/3, 1/3 (4/9; earlier runs 5–6/9).
 - 2026-12-11 (u): SYS-A11Y-03 asks quotes in the paper's language; none had `lang`. Detection now keeps the paper language (OP1-UNIT-34) and every panel quote carries it (`sidepanel/quote.tsx`, a11y e2e checked to fail without it). OP4-PERF-01 failed at 31 s with and without the change (CPU 55-72% from VS Code, weab, Firefox); at CPU 1% the full e2e ran 49/49 (5.1 min), OP4-PERF-01 alone p95 869 ms. Prompt review packet for the QFB lead (es) in `Documents/BioVidGen/human-track-drafts/revision-prompts-qfb.md`; NVDA script in `docs/runbooks/vw1.md`.
+- 2026-12-13 (w): Ultra vs Super for summaries, 11 papers, prompt v2: Ultra 10/33 verified, 12 failed calls, median 304 s; Super 19/33, 0 failed, 168 s. Super stays. A first Ultra run hung ~20 h at no CPU (likely sleep). section.v3 on Super: 18/33, 3 failed, median 507 s, same tokens as v2 (slow NVIDIA that day). Prompts v3/v2 in the repo after model review (KG2-UNIT-13 for `restated`, red → green). Backend 2,066.
 - 2026-12-12 (v): KG2 increment 4 measured on gold v0 (draft, provisional): idea nodes in KGQ packs raise pack recall 87.3% → 94.5% of questions (52/55), 0 nodes dropped, pack median 5.7k → 11.2k chars of 60k. Ideas rerun (NVIDIA, sizes only; scratch DB deleted). Answer scoring waits on the approved set.
 - 2026-12-11 (o): third live run: links 15/7/20, ideas 44/64/70, Frontiers still 0 sources: its reference numbers are separate blocks. Fixed (KG2-UNIT-12); real-page check offline: Frontiers 49 refs / 35 DOIs / 12 cited in intro, PLOS 45 / 43 / 17. Backend 2,065.
 - 2026-12-11 (n): live rerun after the fixes: links 18/14/5 stored (1 call each), ideas 60/38/40, used ideas with a source 21/28, 17/24, 0/18; the 0 was Frontiers' "(1)" markers, now read (KG2-UNIT-11). 61 reference nodes, all with a year; no idea shared across papers yet.

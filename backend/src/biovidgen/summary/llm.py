@@ -59,8 +59,8 @@ NUMERIC = re.compile(r"\d|%|\bp\s*[<=>]")
 # ponytail: per-process state; a restart clears both. (key -> (draft, model)); breaker counters.
 _CACHE: dict[tuple, tuple[dict, str]] = {}
 _BREAKER = {"fails": 0, "open_until": 0.0}
-SYSTEM = files(__package__).joinpath("prompts/section.v2.txt").read_text("utf-8")
-INTRO_SYSTEM = files(__package__).joinpath("prompts/intro.v1.txt").read_text("utf-8")  # call 1: topic, prerequisites
+SYSTEM = files(__package__).joinpath("prompts/section.v3.txt").read_text("utf-8")
+INTRO_SYSTEM = files(__package__).joinpath("prompts/intro.v2.txt").read_text("utf-8")  # call 1: topic, prerequisites
 PROMPT_HASH = hashlib.sha256((SYSTEM + INTRO_SYSTEM).encode()).hexdigest()[:16]
 MAX_TOPICS = 10
 INTRO_SOURCES = ("abstract", "introduction")  # one section per call (rule 7): the first the paper has

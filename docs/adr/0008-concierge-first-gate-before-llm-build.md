@@ -13,6 +13,14 @@ Discovery ([discovery-process-map.md](../discovery/discovery-process-map.md), Ga
    - **Fail** → P3′ "verifier": the student pastes any summary and the extension checks each claim against the paper and shows status flags. Entities, OP4, OP5V and the views stay; OP5 shrinks to claim splitting.
    - **Inconclusive** (n too small, mixed) → run one more batch of 5 papers before deciding.
 4. P0 (skeleton) and P1 flags work go ahead regardless. They do not depend on H-V2.
+5. **Amended 2026-12-13** (owner: "continue without approval"; the protocol was reviewed by NVIDIA Nemotron Ultra acting as statistician and physician, not by a person). The blind-test protocol v1 is kept outside the repo, in `Documents/BioVidGen/human-track-drafts/adr0008-blind-test-protocol.md`. It sharpens the gate:
+   - **Pass** needs both:
+     - a preference share of at least 60%;
+     - a one-sided 95% lower bound above 50%, from a cluster bootstrap by student.
+   - **Size:** 240 judgments (48 students × 5 papers). At that size, 60% gives a lower bound of about 54%. A simulation passes the gate 53% of the time at a true 60%, 80% at 63% and 93% at 65%.
+   - **Arm B** is free ChatGPT only.
+   - **Inconclusive** means a new batch with new students.
+   - **Open:** the ethics committee opinion and who recruits the students.
 
 ```mermaid
 flowchart LR

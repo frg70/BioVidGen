@@ -19,7 +19,7 @@ from ..summary import llm
 from .build import AI_RELS, SECTIONS
 from .contracts import _Model
 
-SYSTEM = (Path(__file__).parent / "links.v1.txt").read_text("utf-8")
+SYSTEM = (Path(__file__).parent / "links.v2.txt").read_text("utf-8")
 SECTION_ORDER = SECTIONS
 MAX_UNITS = 80
 MAX_LINKS = 40

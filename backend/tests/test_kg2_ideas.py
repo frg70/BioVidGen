@@ -122,3 +122,20 @@ def test_kg2_sec_02_ideas_call() -> None:
     assert all(isinstance(v, int) for v in sizes.values())
     none, nsizes = ideas.extract(article({"abstract": INTRO}), KEY, post=post, sleep=lambda _: None, rand=lambda: 0.0)
     assert none == [] and nsizes["sections"] == 0
+
+
+def test_kg2_unit_13_restated_ideas() -> None:
+    """KG2-UNIT-13 (ideas.v2, model review 2026-12-12) the paper's own finding repeated in another section is
+    "restated": the schema offers it, check accepts it and keeps no idea for it (neither used nor added), and the
+    prompt defines it."""
+    assert ideas.SCHEMA["properties"]["ideas"]["items"]["properties"]["status"]["enum"] == ["used", "added", "restated"]
+    raw = {
+        "ideas": [
+            idea("La adherencia subió al 78%.", "Adherence rose to 78% in the reminder group", "restated"),
+            idea("La HbA1c bajó.", "HbA1c fell by 0.8% at six months", "added"),
+        ]
+    }
+    got = ideas.check("results", RESULTS, REFS, json.dumps(raw))
+    assert isinstance(got, list)
+    assert [(i.statement, i.status) for i in got] == [("La HbA1c bajó.", "added")]
+    assert '"restated"' in ideas.SYSTEM

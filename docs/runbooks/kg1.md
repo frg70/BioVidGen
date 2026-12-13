@@ -79,7 +79,7 @@ Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py`, `
 - Check by hand: `sqlite3 <data dir>/biovidgen.sqlite3 "select count(*) from kg_nodes where body like '%"sections"%'"` answers 0.
 
 ## Claim links (ADR-0015 increment 4, 2026-12-11)
-- On an AI Resumir, after `link()`, `graph/links.py` sends the paper's contained sentences (C1…, with section and kind) and topic names (T1…) in one call (prompt `graph/links.v1.txt`, **QFB review pending**, OP5-HUM-01). `check` keeps PRODUCES (methodology→results), SUPPORTS (results→conclusions), FILLS (conclusion→gap sentence), CONTRIBUTES_TO (conclusion→topic) between sent items only.
+- On an AI Resumir, after `link()`, `graph/links.py` sends the paper's contained sentences (C1…, with section and kind) and topic names (T1…) in one call (prompt `graph/links.v2.txt`; v1 reviewed 2026-12-12 by NVIDIA Nemotron Ultra in place of the QFB lead and physician (owner's call, not a human review), changes applied in v2; OP5-HUM-01). `check` keeps PRODUCES (methodology→results), SUPPORTS (results→conclusions), FILLS (conclusion→gap sentence), CONTRIBUTES_TO (conclusion→topic) between sent items only.
 - Stored by `GraphBuilder.store_links` as `ai_proposed` edges; a rebuild keeps them while the structure exists and prunes any whose sentence or topic is gone; a new summary clears them (proposed again). Log `KG1.links`: units, topics, calls, links, stored.
 - Internal only (owner): no criba question reads these relations (KG1-SEC-10). Nothing uses them yet: increment 5 (KGQ walks the graph) is next, measured on the gold set.
 
@@ -97,7 +97,7 @@ Code: `backend/src/biovidgen/graph/qa.py`. Tests: `backend/tests/test_kgq.py`, `
 
 
 ## Idea graph (KG2, ADR-0015 increments 2–3, 2026-12-11)
-- **What:** after an AI Resumir has answered, a background task reads each body section as ideas (`graph/ideas.py`, one call per section, prompt `ideas.v1.txt`, QFB review pending) and `GraphBuilder.store_ideas` writes them: `paper USES|ADDS idea` (quote on that edge), `idea PRESENT_IN ref:<doi>` (year: OpenAlex work's if fetched, else the reference list's), `added BUILDS_ON used` within one section.
+- **What:** after an AI Resumir has answered, a background task reads each body section as ideas (`graph/ideas.py`, one call per section, prompt `ideas.v2.txt`, model-reviewed 2026-12-12, not a human review; v2 adds the status `restated` for a section repeating the paper's own finding, which is dropped, KG2-UNIT-13) and `GraphBuilder.store_ideas` writes them: `paper USES|ADDS idea` (quote on that edge), `idea PRESENT_IN ref:<doi>` (year: OpenAlex work's if fetched, else the reference list's), `added BUILDS_ON used` within one section.
 - **Shared:** one idea node per folded statement + references, so papers meet at an idea only when both match exactly. Ideas and references no edge reaches are deleted (forget, rebuild, a new summary).
 - **Lifecycle:** cleared by each new summary (the AI one refills them), kept by a rebuild while the AI structure exists, gone with a stub summary.
 - **Logs:** one `KG2.ideas` row per Resumir: sections, calls, failed, ideas, used, added, with_refs, stored. `failed` = sections whose calls all failed; `stored` 0 with `calls` > 0 means the model gave no idea with a verbatim quote.
