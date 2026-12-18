@@ -83,7 +83,6 @@ def create_app(
     graph = GraphBuilder(settings.db_path, fetch=fetch)
     token = load_or_create_token(settings.data_dir)
     keystore = keys if keys is not None else KeyStore()
-    post = llm_post if llm_post is not None else llm._post
     slow = llm_post if llm_post is not None else llm.slow_post  # calls made after the answer
     chosen = settings.llm_provider
 
@@ -189,7 +188,7 @@ def create_app(
         key = api_key() if ai == 1 else None
         if key:  # ADR-0008: only when the student turned on AI summarising (`ai=1`) and a key is set; else the stub
             # OP5-RES-07: the slots and the intro share one deadline, so the panel never waits past its 600 s
-            timed = llm_post or llm.summary_post(time.monotonic() + llm.RESUMIR_DEADLINE_S)
+            timed = llm_post or llm.timed_post(time.monotonic() + llm.RESUMIR_DEADLINE_S)
             drafts, meta, sizes = await run_in_threadpool(llm.drafts, text, key, provider=chosen, post=timed)
             op = "OP5.llm"
             got, isizes = await run_in_threadpool(llm.intro, text, key, provider=chosen, post=timed)
@@ -311,7 +310,8 @@ def create_app(
             p = qa.pack(settings.db_path, doi, question, llm.BUDGET_CHARS)
         if isinstance(p, str):
             return JSONResponse({"error": p}, status_code=404 if p == "NOT_BUILT" else 400)
-        items, sizes = await run_in_threadpool(qa.ask, p, key, provider=chosen, post=post)
+        timed = llm_post or llm.timed_post(time.monotonic() + llm.QUESTION_DEADLINE_S)  # KGQ-RES-01: 180 s a try, 5 min
+        items, sizes = await run_in_threadpool(qa.ask, p, key, provider=chosen, post=timed)
         failed = isinstance(items, str)
         with contextlib.suppress(sqlite3.Error):
             append(settings.db_path, LogEntry(at=_now(), run_id=run_id, op="KGQ.ask",

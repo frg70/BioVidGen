@@ -376,11 +376,11 @@ class SlowNet:
     """A provider that takes `seconds[i]` to answer call i (inf: never answers) on a fake clock: a call longer than
     its time limit ends at the limit with TIMEOUT, as `http.fetch_once` does."""
 
-    def __init__(self, *seconds: float) -> None:
+    def __init__(self, *seconds: float, content: object = None) -> None:
         self.now = 0.0
         self.seconds = list(seconds)
         self.calls: list[tuple[float, float]] = []  # (start, time limit)
-        self.content = Provider()
+        self.content = content or Provider()
 
     def clock(self) -> float:
         return self.now
@@ -396,7 +396,7 @@ class SlowNet:
 
 
 def slow_drafts(net: SlowNet) -> tuple[dict, dict]:
-    post = llm.summary_post(net.now + llm.RESUMIR_DEADLINE_S, clock=net.clock, fetch_once=net.fetch_once)
+    post = llm.timed_post(net.now + llm.RESUMIR_DEADLINE_S, clock=net.clock, fetch_once=net.fetch_once)
     text = seg(*PAPER)
     drafts, _, counts = llm.drafts(text, KEY, post=post, sleep=lambda _: None, rand=lambda: 0.0, clock=net.clock)
     return drafts, counts
@@ -425,11 +425,11 @@ def test_op5_res_07_never_past_the_deadline(settings: Settings, token: str, monk
     assert net.now <= 540
     made: list[float] = []
 
-    def summary_post(deadline: float, **_: object) -> Provider:
+    def timed_post(deadline: float, **_: object) -> Provider:
         made.append(deadline - llm.time.monotonic())
         return Provider()
 
-    monkeypatch.setattr(llm, "summary_post", summary_post)
+    monkeypatch.setattr(llm, "timed_post", timed_post)
     ring = FakeKeyring()
     ring.set_password("BioVidGen", "openrouter", KEY)
     client = TestClient(create_app(settings, fetch=OpenAlex(), keys=KeyStore(ring)), base_url=BASE)

@@ -565,6 +565,7 @@ The evidence pack, the prompt wrapper, the answer checker, the one provider call
 | KGQ-UNIT-08 | UNIT | client | `askFree` posts `{question}` to `127.0.0.1:8765` with `doi` and `ai=1` in the URL, never the question | PR |
 | KGQ-UNIT-09 | E2E | panel | the AI button shows only with AI on (ADR-0008); the page text goes first; the answer renders as text with the AI note | PR |
 | KGQ-UNIT-10 | UNIT | Spanish questions | Spanish question words, with or without accents, add the English words of `question_terms.json`; a results sentence only an English term reaches enters the pack; an unmapped word stays as typed | PR |
+| KGQ-RES-01 | RES | slow model (D50, owner 2026-12-17) | "Preguntar a la IA": each try may wait 180 s, one question stops at 300 s; answers in 73 s or 9 s are shown; a try cut at 180 s then one answering in 60 s is shown at 240 s; a model that never answers gives UPSTREAM ("No se pudo consultar") by 300 s; each question starts its own 300 s | PR |
 | KGQ-CFG-01 | CFG | question terms file | stems lowercase, unaccented, 4+ letters, unique; each maps to a non-empty list of lowercase English words | PR |
 | KGQ-SEC-04 | SEC | injection suite | 21 planted instructions, in the paper and in the question, each answered by 12 obedient outputs: no forged delimiter, no hidden character reaches the model, no verdict, fake quote, unknown node, number without its quote, extra field or URL gets through | PR |
 

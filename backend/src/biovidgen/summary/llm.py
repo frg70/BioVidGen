@@ -51,8 +51,9 @@ TIMEOUT_S = 60.0
 BACKGROUND_TIMEOUT_S = 180.0  # links and ideas run after the answer; a live links call took 58 s (2026-12-11)
 # OP5-RES-06/07 (owner 2026-12-18): Super answered a section in 73 s and timed out every call at 60 s, so a summary
 # call may wait 180 s; one Resumir stops calling at 540 s, before the panel's 600 s wait (client.ts) ends.
-SUMMARY_TIMEOUT_S = 180.0
+CALL_TIMEOUT_S = 180.0
 RESUMIR_DEADLINE_S = 540.0
+QUESTION_DEADLINE_S = 300.0  # KGQ-RES-01 (owner 2026-12-17): one free question stops trying at 5 min
 BUDGET_CHARS = 60_000  # section text per call; longer sections are preselected (plan §4), coverage "partial"
 BREAKER_FAILS = 3  # consecutive refusals (quota, transport) before the provider rests
 BREAKER_REST_S = 600.0
@@ -99,16 +100,17 @@ def slow_post(url: str, body: bytes, headers: dict[str, str]) -> http.Answer | h
     return http.fetch_once(url, allowed=ALLOWED, timeout_s=BACKGROUND_TIMEOUT_S, data=body, headers=headers)
 
 
-def summary_post(
+def timed_post(
     deadline: float,
     *,
     clock: Callable[[], float] = time.monotonic,
     fetch_once: Callable[..., http.Answer | http.Failure] = http.fetch_once,
 ) -> Post:
-    """For one Resumir: each call waits up to SUMMARY_TIMEOUT_S, never past `deadline`; after it, no call is made."""
+    """For one Resumir or one free question: each call waits up to CALL_TIMEOUT_S, never past `deadline`; after it,
+    no call is made."""
 
     def post(url: str, body: bytes, headers: dict[str, str]) -> http.Answer | http.Failure:
-        left = min(SUMMARY_TIMEOUT_S, deadline - clock())
+        left = min(CALL_TIMEOUT_S, deadline - clock())
         if left <= 0:
             return "TIMEOUT"
         return fetch_once(url, allowed=ALLOWED, timeout_s=left, data=body, headers=headers)

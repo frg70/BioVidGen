@@ -21,7 +21,7 @@ from biovidgen.summary import llm
 from .conftest import BASE, EXT_ORIGIN
 from .test_kg1 import DOI, SECTIONS, OpenAlex, article
 from .test_kgq import QUESTION, claims, make, node_with
-from .test_op5_llm import KEY, FakeKeyring
+from .test_op5_llm import KEY, FakeKeyring, SlowNet
 
 
 @pytest.fixture
@@ -231,3 +231,44 @@ def test_kgq_unit_07_route_without_key(app_with, token: str) -> None:
     down = app_with(Model(*[reply("", 503)] * 9))
     r = down.post(url, json={"question": QUESTION}, headers=h)
     assert r.status_code == 502 and r.json() == {"error": "UPSTREAM"}
+
+
+def test_kgq_res_01_slow_model_question(
+    built: Path, settings: Settings, token: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """KGQ-RES-01 (owner 2026-12-17, situations 1-4) "Preguntar a la IA" on a slow model: each try may wait 180 s, one
+    question stops at 300 s. An answer in 73 s or 9 s is shown; a first try cut at 180 s and a second answering in
+    60 s is shown at 240 s; a model that never answers gives UPSTREAM ("No se pudo consultar") by 300 s."""
+    p = qa.pack(built, DOI, QUESTION, 20_000)
+    assert not isinstance(p, str)
+
+    def run(*seconds: float) -> tuple[object, SlowNet]:
+        net = SlowNet(*seconds, content=Model())
+        post = llm.timed_post(llm.QUESTION_DEADLINE_S, clock=net.clock, fetch_once=net.fetch_once)
+        items, _ = qa.ask(p, KEY, post=post, sleep=lambda _: None, rand=lambda: 0.0)
+        return items, net
+
+    for took in (73, 9):
+        items, net = run(took)
+        assert isinstance(items, list) and items and [limit for _, limit in net.calls] == [180]
+    items, net = run(float("inf"), 60)
+    assert isinstance(items, list) and items and net.now == 240
+    items, net = run()
+    assert items == "UPSTREAM" and net.now <= 300
+    assert all(start < 300 and start + limit <= 300 for start, limit in net.calls)
+    made: list[float] = []
+
+    def timed_post(deadline: float, **_: object) -> Model:
+        made.append(deadline - llm.time.monotonic())
+        return Model()
+
+    monkeypatch.setattr(llm, "timed_post", timed_post)
+    ring = FakeKeyring()
+    ring.set_password("BioVidGen", "openrouter", KEY)
+    client = TestClient(create_app(settings, fetch=OpenAlex(), keys=KeyStore(ring)), base_url=BASE)
+    GraphBuilder(settings.db_path, fetch=OpenAlex()).build(article(), new_run_id())
+    h = {"Origin": EXT_ORIGIN, "X-BVG-Token": token}
+    for _ in range(2):
+        r = client.post(f"/api/v1/criba/free?doi={DOI}&ai=1", json={"question": QUESTION}, headers=h)
+        assert r.status_code == 200, r.text
+    assert len(made) == 2 and all(290 < left <= 300 for left in made)
