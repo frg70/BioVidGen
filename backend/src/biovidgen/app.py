@@ -188,9 +188,11 @@ def create_app(
         run_id = request.state.run_id
         key = api_key() if ai == 1 else None
         if key:  # ADR-0008: only when the student turned on AI summarising (`ai=1`) and a key is set; else the stub
-            drafts, meta, sizes = await run_in_threadpool(llm.drafts, text, key, provider=chosen, post=post)
+            # OP5-RES-07: the slots and the intro share one deadline, so the panel never waits past its 600 s
+            timed = llm_post or llm.summary_post(time.monotonic() + llm.RESUMIR_DEADLINE_S)
+            drafts, meta, sizes = await run_in_threadpool(llm.drafts, text, key, provider=chosen, post=timed)
             op = "OP5.llm"
-            got, isizes = await run_in_threadpool(llm.intro, text, key, provider=chosen, post=post)
+            got, isizes = await run_in_threadpool(llm.intro, text, key, provider=chosen, post=timed)
             if got is not None:
                 drafts = {**drafts, "intro": got}
             with contextlib.suppress(sqlite3.Error):

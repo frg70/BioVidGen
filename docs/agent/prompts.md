@@ -190,3 +190,20 @@ Write the plans in the same format as the batch-1 files.
 Add any spec deltas to the README table.
 Then check the new plans against the test catalog, using the type × operation coverage audit in §2.0, and add missing test rows.
 ```
+
+## 7. Find errors the tests miss
+
+Written 2026-12-18, after every AI summary failed for students while all 2,066 backend tests passed: the tests injected a fake `post`, the measurements used the 180 s background `post`, and nothing ran the product's own 60 s path against the real model.
+
+```
+Find errors in BioVidGen that the test suite does not catch. Do not change product code; report.
+
+Work in this order, and show evidence (command output, log rows, file:line) for every finding:
+1. Run the product the way a student does: start the backend (`uv run --env-file C:/…/.env biovidgen`, provider nvidia, this build's extension id allowed), then `cd extension && npx tsx scripts/p0-exit.ts <dir outside the repo> --ai --shots`. Read the screenshots and the backend `logs` table (SQLite, read-only). Any step that fails, is slow, or shows text a student would not understand is a finding.
+2. Limits that must agree across layers: for every timeout, size cap, budget, retry count and rate limit, list where it is set (panel `client.ts`, backend route, `llm.py`, `http.py`, provider) and check the outer one is longer than everything inside it, retries included. A worst-case sum that exceeds the outer limit is a finding.
+3. Paths tests never take: for each test that injects a fake (`post`, `fetch`, `clock`, keyring), name the real code it replaces and whether any test or live run exercises that real code. Measurement scripts count too: do they call the product's own functions with the product's own defaults?
+4. Silent failures: places that return an empty or default value on error (except blocks, `suppress`, `or None`, empty lists) where the student would see "nothing" instead of a message, or the log would not say why.
+5. Rules 1–10 in CLAUDE.md, checked against the running backend, not only the code: hosts actually contacted, what reaches the model, what is stored on disk.
+
+Output: a table, most severe first: finding · evidence · who is affected and how often · smallest fix. Then, for each fix that changes what a student sees, the situations it must handle with the result the student should see, in plain language with real numbers, for the owner to approve before any code.
+```

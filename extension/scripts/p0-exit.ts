@@ -9,6 +9,9 @@
  * key, if it has one; else the P0 stub answers and the row says so. It also asks one free-form criba question with
  * "Preguntar a la IA" (ADR-0013) and writes the shown answer next to the export.
  *
+ * `--shots` also saves a screenshot of the article and of the panel (420 px wide, like the side panel) at each step,
+ * draws the Mapa, and runs the first paper only: a walkthrough of how the tool is used.
+ *
  * Exports hold quotes from the papers: keep `<dir>` outside the repo.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,6 +28,7 @@ const PAPERS = [
 const FREE_QUESTION = '¿Qué variables ajustaron en el análisis y por qué?';
 const dir = process.argv[2];
 const ai = process.argv.includes('--ai');
+const shots = process.argv.includes('--shots');
 if (!dir) throw new Error('usage: npx tsx scripts/p0-exit.ts <dir>');
 mkdirSync(dir, { recursive: true });
 const extension = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
@@ -33,7 +37,7 @@ const token = readFileSync(join(dataDir, 'token'), 'ascii').trim();
 
 const context = await chromium.launchPersistentContext('', {
   channel: 'chromium',
-  headless: true,
+  headless: !shots, // a walkthrough is shown on screen
   locale: 'es-MX',
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--lang=es'],
 });
@@ -44,11 +48,17 @@ await worker.evaluate(async (t: { token: string; ai: boolean }) => {
   await chrome.storage.local.set({ backendToken: t.token, aiSummaries: t.ai });
 }, { token, ai });
 
+console.log(`extension id ${extensionId}`);
 const results: Record<string, unknown>[] = [];
-for (const p of PAPERS) {
+for (const p of shots ? PAPERS.slice(0, 1) : PAPERS) {
   const started = Date.now();
   const row: Record<string, unknown> = { ...p };
   const panel = await context.newPage();
+  await panel.setViewportSize({ width: 420, height: 900 });
+  let step = 0;
+  const shot = async (what: string) => {
+    if (shots) await panel.screenshot({ path: join(dir, `${++step}-${what}.png`), fullPage: true });
+  };
   try {
     await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
     await panel.getByText('Conectado a BioVidGen en esta computadora.').waitFor({ timeout: 15_000 });
@@ -56,6 +66,7 @@ for (const p of PAPERS) {
     await page.goto(`https://doi.org/${p.doi}`, { waitUntil: 'load', timeout: 60_000 });
     row.finalUrl = page.url();
     await page.bringToFront();
+    if (shots) await page.screenshot({ path: join(dir, '0-article.png') });
 
     // detection → header
     await panel.locator('#paper-title').waitFor({ timeout: 20_000 });
@@ -66,6 +77,7 @@ for (const p of PAPERS) {
     // status
     await panel.locator('.status-band strong, .status-band p:not([aria-busy])').first().waitFor({ timeout: 30_000 });
     row.status = (await panel.locator('.status-band').innerText()).replace(/\s+/g, ' ').trim();
+    await shot('detected');
     // Resumir → sections (OP4 → OP5 stub → OP5V)
     await panel.getByRole('button', { name: 'Resumir' }).click();
     await panel.locator('article.slot').or(panel.getByText(/No se pudo resumir|Solo se resume/)).first().waitFor({ timeout: ai ? 600_000 : 90_000 });
@@ -74,6 +86,7 @@ for (const p of PAPERS) {
       '[...document.querySelectorAll("article.slot")].map((el) => ({ slot: el.querySelector("h4")?.textContent, status: el.querySelector(".badge")?.textContent, quotes: el.querySelectorAll("blockquote").length }))',
     )) as unknown[];
     row.sections = slots;
+    await shot('summary');
     // export
     // Strings, not functions: tsx wraps named functions in a __name helper the page does not have.
     await panel.evaluate('navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve(); }');
@@ -104,9 +117,16 @@ for (const p of PAPERS) {
         background: sources.filter((x) => x.includes('Conocimiento previo')).length,
       };
       writeFileSync(join(dir, `${name}-free.txt`), await shown.innerText());
+      await shot('question');
+    }
+    if (shots) {
+      const map = panel.getByRole('region', { name: 'Mapa del artículo' });
+      await map.getByRole('button', { name: 'Dibujar el mapa' }).click();
+      await map.getByRole('group', { name: /^Mapa: / }).waitFor({ timeout: 60_000 });
+      await shot('map');
     }
     row.ok = true;
-    await page.close();
+    if (!shots) await page.close();
   } catch (e) {
     row.ok = false;
     row.error = String(e).split('\n')[0];
@@ -115,9 +135,10 @@ for (const p of PAPERS) {
   row.seconds = Math.round((Date.now() - started) / 100) / 10;
   results.push(row);
   console.log(JSON.stringify(row));
-  await panel.close();
+  if (!shots) await panel.close();
 }
-await context.close();
+if (shots) await new Promise((done) => context.on("close", done)); // the walkthrough stays open until its window is closed
+else await context.close();
 writeFileSync(join(dir, 'p0-exit.json'), JSON.stringify(results, null, 2));
 console.log(`${results.filter((r) => r.ok).length}/${results.length} papers went from detection to export`);
 

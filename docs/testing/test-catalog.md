@@ -670,10 +670,13 @@ The evidence pack, the prompt wrapper, the answer checker, the one provider call
 | OP5-TYPE-01 | TYPE | SectionDraft JSON Schema | same schema sent as constraint and validated by Zod | PR |
 | OP5-CON-01 | CON | provider API drift | recorded fixtures per provider still parse | WEEK |
 | OP5-RES-01 | RES | 429 Retry-After | honoured, ≤2 retries | PR |
-| OP5-RES-02 | RES | 60 s timeout | next provider | PR |
+| OP5-RES-02 | RES | call timeout (180 s since 2026-12-18, D50) | next provider | PR |
 | OP5-RES-03 | RES | network drop mid-stream | section failed, others continue | PR |
 | OP5-RES-04 | RES | keychain unavailable (D45) | reads as no key (stub answers); saving answers 503 `KEYCHAIN_UNAVAILABLE` | PR |
 | OP5-RES-05 | RES | empty answer | a draft with no summary, no quote and not notReported is asked once more on the same model; a second empty answer stays empty; an empty draft is never cached | PR |
+| OP5-RES-06 | RES | slow model (D50) | a section answered in 73 s is in the summary (each call may wait 180 s); three sections of 170 s each all answer by 510 s | PR |
+| OP5-RES-07 | RES | model never answers (D50) | no call starts at or after 540 s and none runs past it, so the panel (600 s) gets "No se pudo resumir" first; each Resumir starts its own 540 s | PR |
+| OP5-RES-08 | RES | one section out of time (D50) | the sections that answered are kept; the third is `failed` ("No disponible") | PR |
 | OP5-UNIT-25 | UNIT | AI switch (ADR-0008) | a saved key alone does not summarise with the model: only `ai=1` (the student's "Resúmenes con IA (experimental)" switch, off by default) does; otherwise the stub, no call | PR |
 | OP5-UNIT-26 | UNIT | call 1 request | one call on the abstract only, the intro prompt, strict schema (mainTopic, prerequisiteTopics), temperature 0, no tools, key only in the header | PR |
 | OP5-UNIT-27 | UNIT | call 1 source and bounds | introduction when there is no abstract; no call with neither; at most 10 topics; long, empty or rating topics dropped; a rating main topic dropped (rule 10) | PR |

@@ -14,7 +14,7 @@ from biovidgen.keys import KeyStore
 from biovidgen.log import recent
 from biovidgen.scholarly.http import Answer
 from biovidgen.summary import llm
-from biovidgen.summary.validate import get_latest_summary
+from biovidgen.summary.validate import get_latest_summary, validate_drafts
 
 from .conftest import BASE, EXT_ORIGIN
 from .test_kg1 import OpenAlex
@@ -370,3 +370,82 @@ def test_op5_con_01_recorded_provider_answer_still_parses() -> None:
     assert error is None and draft is not None and draft["summaryEs"] and draft["evidence"]
     assert all(q["quote"] in rec["sectionText"] for q in draft["evidence"])
     assert stats["tokens"] > 0 and stats["cut"] == 0
+
+
+class SlowNet:
+    """A provider that takes `seconds[i]` to answer call i (inf: never answers) on a fake clock: a call longer than
+    its time limit ends at the limit with TIMEOUT, as `http.fetch_once` does."""
+
+    def __init__(self, *seconds: float) -> None:
+        self.now = 0.0
+        self.seconds = list(seconds)
+        self.calls: list[tuple[float, float]] = []  # (start, time limit)
+        self.content = Provider()
+
+    def clock(self) -> float:
+        return self.now
+
+    def fetch_once(self, url: str, *, allowed: frozenset, timeout_s: float, data: bytes, headers: dict) -> Answer | str:
+        self.calls.append((self.now, timeout_s))
+        took = self.seconds.pop(0) if self.seconds else float("inf")
+        if took > timeout_s:
+            self.now += timeout_s
+            return "TIMEOUT"
+        self.now += took
+        return self.content(url, data, headers)
+
+
+def slow_drafts(net: SlowNet) -> tuple[dict, dict]:
+    post = llm.summary_post(net.now + llm.RESUMIR_DEADLINE_S, clock=net.clock, fetch_once=net.fetch_once)
+    text = seg(*PAPER)
+    drafts, _, counts = llm.drafts(text, KEY, post=post, sleep=lambda _: None, rand=lambda: 0.0, clock=net.clock)
+    return drafts, counts
+
+
+def test_op5_res_06_slow_sections_still_answer() -> None:
+    """OP5-RES-06 (owner 2026-12-18, situations 1 and 2) a section the model answers in 73 s (NVIDIA Super, measured
+    2026-12-18) is in the summary: each call may wait 180 s, not 60. Three sections of 170 s each all answer, the
+    last by 510 s, inside the 540 s that one Resumir may take."""
+    drafts, counts = slow_drafts(net := SlowNet(73, 73, 73))
+    assert counts["sections_ok"] == 3 and all(d.get("evidence") for d in drafts["sections"])
+    assert [limit for _, limit in net.calls] == [180, 180, 180]
+    llm.reset()
+    drafts, counts = slow_drafts(net := SlowNet(170, 170, 170))
+    assert counts["sections_ok"] == 3 and net.now == 510
+    assert [limit for _, limit in net.calls] == [180, 180, 180]
+
+
+def test_op5_res_07_never_past_the_deadline(settings: Settings, token: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """OP5-RES-07 (owner 2026-12-18, situation 3) a model that never answers: no call starts at or after 540 s and
+    none runs past it, so the panel (600 s wait) gets "No se pudo resumir" before it stops waiting. Each Resumir
+    starts its own 540 s."""
+    _, counts = slow_drafts(net := SlowNet())
+    assert counts["sections_ok"] == 0 and net.calls
+    assert all(start < 540 and start + limit <= 540 for start, limit in net.calls)
+    assert net.now <= 540
+    made: list[float] = []
+
+    def summary_post(deadline: float, **_: object) -> Provider:
+        made.append(deadline - llm.time.monotonic())
+        return Provider()
+
+    monkeypatch.setattr(llm, "summary_post", summary_post)
+    ring = FakeKeyring()
+    ring.set_password("BioVidGen", "openrouter", KEY)
+    client = TestClient(create_app(settings, fetch=OpenAlex(), keys=KeyStore(ring)), base_url=BASE)
+    h = {"Origin": EXT_ORIGIN, "X-BVG-Token": token}
+    for _ in range(2):
+        assert client.post("/api/v1/summary?ai=1", json=blocks(*PAPER).model_dump(), headers=h).status_code == 200
+    assert len(made) == 2 and all(530 < left <= 540 for left in made)
+
+
+def test_op5_res_08_out_of_time_section_is_unavailable() -> None:
+    """OP5-RES-08 (owner 2026-12-18, situation 4) two sections answer in 73 s and the third never does: the summary
+    keeps the two; the third has no draft, so OP5V marks it `failed` ("No disponible" in the panel)."""
+    drafts, counts = slow_drafts(net := SlowNet(73, 73))
+    assert counts["sections_ok"] == 2 and counts["sections_failed"] == 1 and net.now <= 540
+    text = seg(*PAPER)
+    got = validate_drafts(text.doi_norm, drafts, text, llm.meta(text, llm.MODELS[0]), "2026-12-18T00:00:00.000Z")
+    sections = got.summary.model_dump()["sections"]
+    assert sections["methodology"]["status"] == sections["results"]["status"] == "verified"
+    assert sections["conclusions"]["status"] == "failed"
